@@ -153,18 +153,18 @@ export const puckConfig: Config<PuckComponents> = {
     HeroBlock: {
       label: "Hero Banner",
       defaultProps: {
-        badgeText: "Phone & computer repair in Philadelphia",
+        badgeText: "Philadelphia Walk-In Repair Lab",
         heading: "Fast, reliable repairs that keep your tech working.",
         subheading:
-          "Repair services for smartphones, tablets, computers and game consoles, backed by certified technicians and a 90-day warranty.",
-        ctaText: "Book your repair",
+          "Same-day smartphone, tablet, MacBook, and console repair across West Philadelphia and University City, backed by our 90-day warranty.",
+        ctaText: "Schedule Your Repair",
         ctaLink: "/schedule-repair",
-        bgColor: "#0f172a",
-        textColor: "#ffffff",
+        bgColor: "#1d1c1a",
+        textColor: "#fcfcfc",
         accentColor: "#00807A",
-        badgeBg: "rgba(0, 150, 145, 0.18)",
-        badgeColor: "#5eead4",
-        padding: "56px 36px",
+        badgeBg: "rgba(255, 255, 255, 0.14)",
+        badgeColor: "#f5f5f4",
+        padding: "56px 40px",
         align: "left",
         customCss: "",
       },
@@ -242,16 +242,12 @@ export const puckConfig: Config<PuckComponents> = {
         const responsiveCss = buildResponsiveMediaCss(safeId, responsive);
         const visibilityCss = buildVisibilityCss(safeId, visibility);
 
+        const isCenter = align === "center";
+
         return (
           <section
             id={`sfd-section-${safeId}`}
-            style={{
-              backgroundColor: bgColor || "#0f172a",
-              color: textColor || "#ffffff",
-              padding: padding || "56px 36px",
-              textAlign: align || "left",
-            }}
-            className="relative transition-all w-full"
+            className="relative transition-all w-full bg-[#fcfcfc] pt-3 pb-6 px-3 sm:px-6"
           >
             {scopedCss && <style dangerouslySetInnerHTML={{ __html: scopedCss }} />}
             {responsiveCss && (
@@ -260,46 +256,56 @@ export const puckConfig: Config<PuckComponents> = {
             {visibilityCss && (
               <style dangerouslySetInnerHTML={{ __html: visibilityCss }} />
             )}
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-              {badgeText && (
-                <div className="inline-block mb-3">
-                  <span
+            <div
+              style={{
+                backgroundColor: bgColor || "#1d1c1a",
+                color: textColor || "#fcfcfc",
+                padding: padding || "56px 40px",
+                textAlign: align || "left",
+              }}
+              className="max-w-[1265px] mx-auto rounded-3xl sm:rounded-[32px] overflow-hidden shadow-sm border border-black/10"
+            >
+              <div className={isCenter ? "max-w-3xl mx-auto" : "max-w-2xl"}>
+                {badgeText && (
+                  <div className="inline-block mb-4">
+                    <span
+                      style={{
+                        backgroundColor: badgeBg || "rgba(255, 255, 255, 0.14)",
+                        color: badgeColor || "#f5f5f4",
+                      }}
+                      className="px-3.5 py-1 rounded-full text-xs font-medium tracking-wide inline-block border border-white/10"
+                    >
+                      {badgeText}
+                    </span>
+                  </div>
+                )}
+                <h1 className="text-3xl sm:text-4xl lg:text-[46px] font-bold tracking-[-0.02em] mb-4 leading-[1.15] text-balance">
+                  {heading}
+                </h1>
+                {subheading && (
+                  <p
+                    className="text-sm sm:text-base opacity-85 max-w-xl mb-7 leading-relaxed"
                     style={{
-                      backgroundColor: badgeBg || "rgba(0, 150, 145, 0.18)",
-                      color: badgeColor || "#5eead4",
+                      marginLeft: isCenter ? "auto" : undefined,
+                      marginRight: isCenter ? "auto" : undefined,
                     }}
-                    className="px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider inline-block"
                   >
-                    {badgeText}
-                  </span>
-                </div>
-              )}
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight mb-4 leading-tight">
-                {heading}
-              </h1>
-              {subheading && (
-                <p
-                  className="text-sm sm:text-base opacity-90 max-w-2xl mb-8 leading-relaxed"
-                  style={{
-                    marginLeft: align === "center" ? "auto" : undefined,
-                    marginRight: align === "center" ? "auto" : undefined,
-                  }}
-                >
-                  {subheading}
-                </p>
-              )}
-              {ctaText && (
-                <div>
-                  <Link
-                    href={ctaLink || "/schedule-repair"}
-                    style={{ backgroundColor: accentColor || "#00807A" }}
-                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-lg text-white font-bold text-sm shadow-lg hover:brightness-110 transition active:scale-95"
-                  >
-                    <span>{ctaText}</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
-                </div>
-              )}
+                    {subheading}
+                  </p>
+                )}
+                {ctaText && (
+                  <div>
+                    <Link
+                      href={ctaLink || "/schedule-repair"}
+                      style={{ backgroundColor: accentColor || "#00807A" }}
+                      className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full text-white font-semibold text-sm tracking-wide shadow-sm hover:brightness-110 transition active:scale-95"
+                    >
+                      <span>{ctaText}</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  </div>
+                )}
+              </div>
             </div>
           </section>
         );
@@ -600,61 +606,65 @@ export const puckConfig: Config<PuckComponents> = {
                   if (item.rowSpan === "2") cardStyle.gridRow = "span 2";
                 }
 
+                const isExternalHref = Boolean(item.link && /^https?:\/\//i.test(item.link));
+                const cardAccent = accentColor || "#00807A";
+                const resolvedCardStyle: React.CSSProperties = {
+                  ...cardStyle,
+                  backgroundColor: cardBgColor || "#ffffff",
+                  borderColor: item.highlight ? cardAccent : cardBorderColor || "#e5e5e3",
+                  borderRadius: borderRadius || "16px",
+                };
+
                 return (
                   <div
                     key={idx}
-                    style={cardStyle}
-                    className={`p-5 border relative transition-all duration-200 hover:shadow-md flex flex-col h-full ${
-                      item.highlight ? "ring-2 ring-[#00807A] shadow-md" : ""
-                    }`}
+                    style={resolvedCardStyle}
+                    className="p-6 border relative transition-all duration-200 hover:shadow-md hover:border-neutral-300 flex flex-col h-full"
                   >
-                    <div className="flex items-start justify-between gap-2 mb-3">
-                      <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                        {item.icon && item.icon !== "None" && (
-                          <div
-                            style={{
-                              backgroundColor: `${accentColor || "#00807A"}15`,
-                              color: accentColor || "#00807A",
-                            }}
-                            className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-                          >
-                            <RenderItemIcon name={item.icon} className="w-4 h-4" />
-                          </div>
-                        )}
-                        {item.badge && (
-                          <span
-                            style={{
-                              backgroundColor: `${accentColor || "#00807A"}15`,
-                              color: accentColor || "#00807A",
-                            }}
-                            className="text-[11px] font-bold px-2.5 py-0.5 rounded-full leading-snug"
-                          >
-                            {item.badge}
+                    {(item.badge || item.price || (item.icon && item.icon !== "None")) && (
+                      <div className="flex items-center justify-between gap-3 mb-3.5 pb-3 border-b border-neutral-100">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          {item.icon && item.icon !== "None" && (
+                            <span style={{ color: cardAccent }} className="shrink-0">
+                              <RenderItemIcon name={item.icon} className="w-3.5 h-3.5" />
+                            </span>
+                          )}
+                          {item.badge && (
+                            <span
+                              style={{ color: cardAccent }}
+                              className="text-[11px] font-semibold uppercase tracking-wider truncate"
+                            >
+                              {item.badge}
+                            </span>
+                          )}
+                        </div>
+                        {item.price && (
+                          <span className="text-xs sm:text-sm font-bold text-[#1d1c1a] tabular-nums whitespace-nowrap shrink-0">
+                            {item.price}
                           </span>
                         )}
                       </div>
-                      {item.price && (
-                        <span className="text-xs sm:text-sm font-extrabold text-gray-900 whitespace-nowrap shrink-0 pt-0.5">
-                          {item.price}
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="text-base font-bold mb-1.5 text-gray-900">
+                    )}
+                    <h3 className="text-[17px] font-bold tracking-tight mb-2 text-[#1d1c1a] leading-snug">
                       {item.title}
                     </h3>
-                    <p className="text-xs sm:text-sm opacity-75 leading-relaxed text-gray-600 flex-1">
+                    <p className="text-[13.5px] leading-relaxed text-neutral-600 flex-1">
                       {item.description}
                     </p>
                     {(item.link || item.linkText) && (
                       <div className="mt-auto pt-4">
-                        <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
+                        <div className="pt-3.5 border-t border-neutral-100 flex items-center justify-between">
                           <Link
                             href={item.link || "/schedule-repair"}
-                            style={{ color: accentColor || "#00807A" }}
-                            className="text-xs font-bold hover:underline inline-flex items-center gap-1 group"
+                            style={{ color: cardAccent }}
+                            className="text-xs font-semibold hover:underline inline-flex items-center gap-1.5 group"
                           >
                             <span>{item.linkText || "Learn More"}</span>
-                            <ExternalLink className="w-3.5 h-3.5 opacity-70 group-hover:opacity-100 transition-opacity" />
+                            {isExternalHref ? (
+                              <ExternalLink className="w-3.5 h-3.5 opacity-75 group-hover:opacity-100 transition-opacity" />
+                            ) : (
+                              <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                            )}
                           </Link>
                         </div>
                       </div>
@@ -1024,7 +1034,7 @@ export const puckConfig: Config<PuckComponents> = {
                   <Link
                     href={ctaLink || "/schedule-repair"}
                     style={{ backgroundColor: accentColor || "#00807A" }}
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-lg text-white text-xs sm:text-sm font-bold shadow hover:brightness-110 transition active:scale-95"
+                    className="inline-flex items-center gap-2 px-7 py-3 rounded-full text-white text-xs sm:text-sm font-semibold shadow-sm hover:brightness-110 transition active:scale-95"
                   >
                     <span>{ctaText}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -1270,7 +1280,7 @@ export const puckConfig: Config<PuckComponents> = {
                   marginLeft: isCenter ? "auto" : undefined,
                   marginRight: isCenter ? "auto" : undefined,
                 }}
-                className={`w-full max-w-3xl text-left ${
+                className={`w-full ${(gridColumns || 1) >= 2 ? "max-w-5xl" : "max-w-3xl"} text-left ${
                   isCenter ? "mx-auto" : ""
                 } ${isFlex ? "sfd-dynamic-flex" : "sfd-dynamic-grid"}`}
               >
@@ -1295,14 +1305,15 @@ export const puckConfig: Config<PuckComponents> = {
     CtaBannerBlock: {
       label: "CTA Banner",
       defaultProps: {
-        heading: "Ready to Fix Your Device Today?",
-        subheading: "Book online in 60 seconds or visit one of our Philadelphia locations.",
-        ctaText: "Schedule Repair Now",
+        heading: "Ready to schedule your repair in Philadelphia?",
+        subheading:
+          "Book online in 60 seconds or walk into our 52nd St or Lancaster Ave shops for free bench diagnostics.",
+        ctaText: "Schedule Repair",
         ctaLink: "/schedule-repair",
-        bgColor: "#0f172a",
-        textColor: "#ffffff",
+        bgColor: "#1d1c1a",
+        textColor: "#fcfcfc",
         accentColor: "#00807A",
-        padding: "56px 32px",
+        padding: "52px 40px",
         align: "center",
         customCss: "",
       },
@@ -1373,27 +1384,34 @@ export const puckConfig: Config<PuckComponents> = {
         return (
           <SectionWrapper
             id={id}
-            bgColor={bgColor}
+            bgColor="#fcfcfc"
             textColor={textColor}
-            padding={padding}
+            padding="24px 16px"
             align={align || "center"}
             customCss={customCss}
             responsive={responsive}
           >
-            <div className="max-w-7xl mx-auto px-4 sm:px-6">
+            <div
+              style={{
+                backgroundColor: bgColor || "#1d1c1a",
+                color: textColor || "#fcfcfc",
+                padding: padding || "52px 40px",
+              }}
+              className="max-w-[1265px] mx-auto rounded-3xl sm:rounded-[32px] border border-black/10 shadow-sm"
+            >
               {finalHeading && (
                 <h2
-                  className={`text-2xl sm:text-3xl font-extrabold tracking-tight mb-2 ${isCenter ? "text-center" : "text-left"}`}
-                  style={{ color: textColor || "#ffffff" }}
+                  className={`text-2xl sm:text-3xl font-bold tracking-tight mb-2.5 text-balance ${isCenter ? "text-center" : "text-left"}`}
+                  style={{ color: textColor || "#fcfcfc" }}
                 >
                   {finalHeading}
                 </h2>
               )}
               {subheading && (
                 <p
-                  className={`text-sm opacity-80 mb-6 max-w-2xl leading-relaxed ${isCenter ? "mx-auto text-center" : "text-left"}`}
+                  className={`text-sm sm:text-base opacity-80 mb-7 max-w-xl leading-relaxed ${isCenter ? "mx-auto text-center" : "text-left"}`}
                   style={{
-                    color: textColor || "#ffffff",
+                    color: textColor || "#fcfcfc",
                     marginLeft: isCenter ? "auto" : undefined,
                     marginRight: isCenter ? "auto" : undefined,
                   }}
@@ -1401,11 +1419,11 @@ export const puckConfig: Config<PuckComponents> = {
                   {subheading}
                 </p>
               )}
-              <div className={`mt-4 flex ${isCenter ? "justify-center" : "justify-start"}`}>
+              <div className={`flex ${isCenter ? "justify-center" : "justify-start"}`}>
                 <Link
                   href={finalCtaLink}
                   style={{ backgroundColor: accentColor || "#00807A" }}
-                  className="inline-flex items-center gap-2 px-8 py-3.5 rounded-lg text-white text-sm font-bold shadow-md hover:brightness-110 transition active:scale-95"
+                  className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full text-white text-sm font-semibold shadow-sm hover:brightness-110 transition active:scale-95"
                 >
                   <span>{finalCtaText}</span>
                   <ArrowRight className="w-4 h-4" />

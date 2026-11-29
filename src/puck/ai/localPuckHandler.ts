@@ -27,10 +27,15 @@ export interface LocalPuckAiResult {
 }
 
 const DEFAULT_BUSINESS_CONTEXT = `
-Business: SmartFoneDoctor (Philadelphia, PA)
-Services: Smartphone (iPhone, Samsung), Tablet (iPad), Laptop (MacBook), and Game Console (PS5, Xbox, Switch) repair & micro-soldering.
-Key Selling Points: 30-minute express screen & battery service, OEM-grade parts, 90-day warranty, walk-in or online booking (/schedule-repair).
-Brand Palette: Primary Teal #00807A, Dark Slate #0f172a, Light Surface #f8fafc, White #ffffff.
+Business: SmartFoneDoctor (Philadelphia, PA — West Philadelphia 33 S 52nd St & University City 4016 / 4060 Lancaster Ave)
+Services: Smartphone (iPhone, Samsung Galaxy, Google Pixel), Tablet (iPad), Laptop (MacBook), and Game Console (PS5, Xbox Series X, Nintendo Switch) repair & micro-soldering.
+Verified Facts: 20–45 minute walk-in screen & battery service, free bench diagnostics, OEM-grade parts, zero data erasure, 90-day parts & labor warranty, Mon–Sat 10 AM – 7 PM, online booking (/schedule-repair).
+Brand Design System Tokens (STRICT — match SmartFoneDoctor's actual visual identity):
+- Page Canvas: #fcfcfc (warm off-white)
+- Dark Surface: #1d1c1a (warm charcoal — NEVER use generic Tailwind navy #0f172a)
+- Primary Accent: #00807A (SmartFone Teal)
+- Card Surface: #ffffff with hairline border #e5e5e3 and ink #1d1c1a
+- Hero Eyebrow Badge: badgeBg "rgba(255, 255, 255, 0.14)", badgeColor "#f5f5f4" (NEVER use glowing neon cyan #5eead4)
 `.trim();
 
 const PUCK_SCHEMA_PROMPT = `
@@ -53,12 +58,12 @@ Allowed block "type" values and their exact "props" schemas:
      "subheading": string,
      "ctaText": string,
      "ctaLink": string,
-     "bgColor": hex string (default "#0f172a"),
-     "textColor": hex string (default "#ffffff"),
+     "bgColor": hex string (default "#1d1c1a"),
+     "textColor": hex string (default "#fcfcfc"),
      "accentColor": hex string (default "#00807A"),
-     "badgeBg": string (default "rgba(0, 150, 145, 0.18)"),
-     "badgeColor": hex string (default "#5eead4"),
-     "padding": string (default "56px 36px"),
+     "badgeBg": string (default "rgba(255, 255, 255, 0.14)"),
+     "badgeColor": hex string (default "#f5f5f4"),
+     "padding": string (default "56px 40px"),
      "align": "left" | "center",
      "customCss": ""
    }
@@ -162,11 +167,13 @@ Allowed block "type" values and their exact "props" schemas:
      "customCss": ""
    }
 
-Rules:
+Rules (Anti-AI-Slop & Design System):
 - Always include a unique "id" inside every block's "props".
 - Never invent component types outside the 6 types listed above.
-- Respect requested column counts strictly (e.g., when generating a 3-col Services Grid or 3/6 cards, set "gridColumns": 3 and "colSpan": "1" on every card for a balanced symmetric layout).
-- Keep card "badge" labels short (1–3 words, e.g., "Most Popular", "30-Min Fix", "Same-Day") so badges and prices sit cleanly on one line.
+- STRICT DESIGN TOKENS: Use "#1d1c1a" for dark Hero/CTA surfaces (never "#0f172a"), "#fcfcfc" for light section backgrounds, "#ffffff" for cardBgColor, "#e5e5e3" for cardBorderColor, "#1d1c1a" for dark text, and "#00807A" for accentColor.
+- EDITORIAL HERO: Prefer "align": "left" on HeroBlock with a concise, factual headline (6–10 words) and neutral badge ("rgba(255, 255, 255, 0.14)" / "#f5f5f4").
+- CLEAN CARD DISCIPLINE: Respect requested column counts strictly (for 3-col Services Grid or 3/6 cards, set "gridColumns": 3 and "colSpan": "1" on every card). Keep "badge" to 1–2 short words (e.g., "30-Min", "Same-Day", "Micro-Solder") — never long phrases. Use "highlight": false on cards unless emphasizing a single flagship tier.
+- NO AI COPY CLICHÉS: Never write hype phrases like "#1 Express Repair Lab", "rock-solid", "seamless", "cutting-edge", "elevate", "revolutionize", "No fix, no fee!", or exclamation-mark spam. Use specific Philadelphia shop facts (33 S 52nd St, 4016 Lancaster Ave, 20–45 min bench turnaround, free diagnostics, 90-day warranty).
 - Output raw JSON only, no markdown fences.
 `.trim();
 
