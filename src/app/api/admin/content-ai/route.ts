@@ -8,6 +8,9 @@ import {
   shouldFallbackGeminiModel,
 } from "@/puck/ai/geminiModels";
 
+export const dynamic = "force-dynamic";
+export const maxDuration = 120;
+
 export type ContentAiMode =
   | "full_article"
   | "aeo_capsule"
@@ -133,24 +136,31 @@ async function runGeminiContentJson(
     tried.add(model);
     attempts++;
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        model
-      )}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: AbortSignal.timeout(45000),
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature: 0.45,
-          },
-        }),
-      }
-    );
+    let res: Response;
+    try {
+      res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+          model
+        )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(attempts === 1 ? 60000 : 45000),
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+            generationConfig: {
+              responseMimeType: "application/json",
+              temperature: 0.45,
+            },
+          }),
+        }
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Network/timeout error";
+      lastError = `Gemini (${model}) timed out or failed: ${msg.slice(0, 180)}`;
+      continue;
+    }
 
     if (res.ok) {
       const json = (await res.json()) as {

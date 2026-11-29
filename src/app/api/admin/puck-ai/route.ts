@@ -9,6 +9,9 @@ import {
   type AvailableAiModel,
 } from "@/puck/ai/geminiModels";
 
+export const dynamic = "force-dynamic";
+export const maxDuration = 120;
+
 async function readDbAiSettings() {
   return prisma.appSystemSettings
     .findUnique({

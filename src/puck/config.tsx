@@ -604,12 +604,12 @@ export const puckConfig: Config<PuckComponents> = {
                   <div
                     key={idx}
                     style={cardStyle}
-                    className={`p-5 border relative transition-all duration-200 hover:shadow-md ${
+                    className={`p-5 border relative transition-all duration-200 hover:shadow-md flex flex-col h-full ${
                       item.highlight ? "ring-2 ring-[#00807A] shadow-md" : ""
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2 mb-3">
-                      <div className="flex items-center gap-2">
+                    <div className="flex items-start justify-between gap-2 mb-3">
+                      <div className="flex items-center gap-2 min-w-0 flex-wrap">
                         {item.icon && item.icon !== "None" && (
                           <div
                             style={{
@@ -627,14 +627,14 @@ export const puckConfig: Config<PuckComponents> = {
                               backgroundColor: `${accentColor || "#00807A"}15`,
                               color: accentColor || "#00807A",
                             }}
-                            className="text-[11px] font-bold px-2.5 py-0.5 rounded-full"
+                            className="text-[11px] font-bold px-2.5 py-0.5 rounded-full leading-snug"
                           >
                             {item.badge}
                           </span>
                         )}
                       </div>
                       {item.price && (
-                        <span className="text-xs sm:text-sm font-extrabold text-gray-900">
+                        <span className="text-xs sm:text-sm font-extrabold text-gray-900 whitespace-nowrap shrink-0 pt-0.5">
                           {item.price}
                         </span>
                       )}
@@ -642,19 +642,21 @@ export const puckConfig: Config<PuckComponents> = {
                     <h3 className="text-base font-bold mb-1.5 text-gray-900">
                       {item.title}
                     </h3>
-                    <p className="text-xs sm:text-sm opacity-75 leading-relaxed text-gray-600">
+                    <p className="text-xs sm:text-sm opacity-75 leading-relaxed text-gray-600 flex-1">
                       {item.description}
                     </p>
                     {(item.link || item.linkText) && (
-                      <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between">
-                        <Link
-                          href={item.link || "/schedule-repair"}
-                          style={{ color: accentColor || "#00807A" }}
-                          className="text-xs font-bold hover:underline inline-flex items-center gap-1 group"
-                        >
-                          <span>{item.linkText || "Learn More"}</span>
-                          <ExternalLink className="w-3.5 h-3.5 opacity-70 group-hover:opacity-100 transition-opacity" />
-                        </Link>
+                      <div className="mt-auto pt-4">
+                        <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
+                          <Link
+                            href={item.link || "/schedule-repair"}
+                            style={{ color: accentColor || "#00807A" }}
+                            className="text-xs font-bold hover:underline inline-flex items-center gap-1 group"
+                          >
+                            <span>{item.linkText || "Learn More"}</span>
+                            <ExternalLink className="w-3.5 h-3.5 opacity-70 group-hover:opacity-100 transition-opacity" />
+                          </Link>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1203,6 +1205,24 @@ export const puckConfig: Config<PuckComponents> = {
           justifyContent: isCenter ? "center" : undefined,
         });
         const isFlex = displayLayout === "flex";
+        const validFaqItems = (items || []).filter(
+          (faq) => Boolean(faq?.title?.trim()) && Boolean(faq?.description?.trim())
+        );
+        const faqJsonLd =
+          validFaqItems.length > 0
+            ? {
+                "@context": "https://schema.org",
+                "@type": "FAQPage",
+                mainEntity: validFaqItems.map((faq) => ({
+                  "@type": "Question",
+                  name: faq.title.trim(),
+                  acceptedAnswer: {
+                    "@type": "Answer",
+                    text: faq.description.trim(),
+                  },
+                })),
+              }
+            : null;
 
         return (
           <SectionWrapper
@@ -1215,6 +1235,12 @@ export const puckConfig: Config<PuckComponents> = {
             responsive={responsive}
             responsiveGridCols={gridColumns}
           >
+            {faqJsonLd && (
+              <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+              />
+            )}
             <div className="max-w-7xl mx-auto px-4 sm:px-6">
               {heading && (
                 <h2

@@ -165,6 +165,8 @@ Allowed block "type" values and their exact "props" schemas:
 Rules:
 - Always include a unique "id" inside every block's "props".
 - Never invent component types outside the 6 types listed above.
+- Respect requested column counts strictly (e.g., when generating a 3-col Services Grid or 3/6 cards, set "gridColumns": 3 and "colSpan": "1" on every card for a balanced symmetric layout).
+- Keep card "badge" labels short (1–3 words, e.g., "Most Popular", "30-Min Fix", "Same-Day") so badges and prices sit cleanly on one line.
 - Output raw JSON only, no markdown fences.
 `.trim();
 
@@ -187,7 +189,16 @@ function extractJsonObject(raw: string): Record<string, unknown> {
     .replace(/^```\s*/i, "")
     .replace(/```\s*$/i, "")
     .trim();
-  return JSON.parse(stripped) as Record<string, unknown>;
+  try {
+    return JSON.parse(stripped) as Record<string, unknown>;
+  } catch {
+    const start = stripped.indexOf("{");
+    const end = stripped.lastIndexOf("}");
+    if (start !== -1 && end > start) {
+      return JSON.parse(stripped.slice(start, end + 1)) as Record<string, unknown>;
+    }
+    throw new Error("AI returned invalid JSON. Please try again or pick a different model.");
+  }
 }
 
 function normalizePuckData(rawData: unknown): PuckPageData {
@@ -198,17 +209,17 @@ function normalizePuckData(rawData: unknown): PuckPageData {
 
   const content = Array.isArray(candidate.content)
     ? candidate.content
-        .filter((b) => b && typeof b.type === "string" && ALLOWED_TYPES.has(b.type))
-        .map((b, idx) => ({
-          type: b.type as PuckPageData["content"][number]["type"],
-          props: {
-            ...(b.props || {}),
-            id:
-              typeof b.props?.id === "string" && b.props.id.trim()
-                ? b.props.id
-                : `${b.type}-ai-${Date.now()}-${idx}`,
-          },
-        }))
+      .filter((b) => b && typeof b.type === "string" && ALLOWED_TYPES.has(b.type))
+      .map((b, idx) => ({
+        type: b.type as PuckPageData["content"][number]["type"],
+        props: {
+          ...(b.props || {}),
+          id:
+            typeof b.props?.id === "string" && b.props.id.trim()
+              ? b.props.id
+              : `${b.type}-ai-${Date.now()}-${idx}`,
+        },
+      }))
     : [];
 
   return {
@@ -279,25 +290,49 @@ async function requestGeminiModelJson(
   apiKey: string,
   model: string,
   systemPrompt: string,
-  userPrompt: string
+  userPrompt: string,
+  timeoutMs: number
 ): Promise<{ ok: true; text: string } | { ok: false; status: number; errText: string }> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model
   )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    signal: AbortSignal.timeout(25000),
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-      generationConfig: {
-        responseMimeType: "application/json",
-        temperature: 0.4,
-      },
-    }),
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          temperature: 0.4,
+          maxOutputTokens: 8192,
+        },
+      }),
+    });
+  } catch (err) {
+    const isTimeout =
+      err instanceof Error &&
+      (err.name === "TimeoutError" ||
+        err.name === "AbortError" ||
+        err.message.toLowerCase().includes("timeout") ||
+        err.message.toLowerCase().includes("aborted"));
+    if (isTimeout) {
+      return {
+        ok: false,
+        status: 504,
+        errText: `Model ${model} timed out after ${Math.round(timeoutMs / 1000)}s.`,
+      };
+    }
+    return {
+      ok: false,
+      status: 502,
+      errText: err instanceof Error ? err.message : "Network error contacting Gemini API.",
+    };
+  }
 
   if (!res.ok) {
     const errText = await res.text();
@@ -308,7 +343,9 @@ async function requestGeminiModelJson(
     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
   };
   const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) throw new Error("Gemini returned an empty response.");
+  if (!text) {
+    return { ok: false, status: 502, errText: `Gemini (${model}) returned an empty response.` };
+  }
   return { ok: true, text };
 }
 
@@ -331,7 +368,15 @@ async function callGeminiJson(
     tried.add(candidate);
     attempts++;
 
-    const attempt = await requestGeminiModelJson(apiKey, candidate, systemPrompt, userPrompt);
+    // Give primary model generous 55s window, fallbacks 40s so total stays well within server limits.
+    const timeoutMs = attempts === 1 ? 55000 : 40000;
+    const attempt = await requestGeminiModelJson(
+      apiKey,
+      candidate,
+      systemPrompt,
+      userPrompt,
+      timeoutMs
+    );
     if (attempt.ok) {
       return { text: attempt.text, model: candidate };
     }
@@ -371,6 +416,7 @@ async function callOpenAiJson(
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
     },
+    signal: AbortSignal.timeout(55000),
     body: JSON.stringify({
       model,
       temperature: 0.4,
@@ -407,15 +453,16 @@ export async function localPuckHandler(
   }
 
   const { provider, apiKey, model } = resolveProviderAndKey(opts);
-  const systemPrompt = `${PUCK_SCHEMA_PROMPT}\n\nBusiness Context:\n${
-    opts.businessContext || DEFAULT_BUSINESS_CONTEXT
-  }`;
+  const systemPrompt = `${PUCK_SCHEMA_PROMPT}\n\nBusiness Context:\n${opts.businessContext || DEFAULT_BUSINESS_CONTEXT
+    }`;
 
+  const hasExistingBlocks =
+    Array.isArray(opts.currentData?.content) && opts.currentData.content.length > 0;
   const userPrompt =
-    opts.mode === "edit" && opts.currentData
+    opts.mode === "edit" && hasExistingBlocks
       ? `Task: Modify or extend the existing Puck page JSON below according to the user's request. Preserve existing blocks unless asked to change them.\n\nCurrent Puck JSON:\n${JSON.stringify(
-          opts.currentData
-        )}\n\nUser Request:\n${opts.prompt}`
+        opts.currentData
+      )}\n\nUser Request:\n${opts.prompt}`
       : `Task: Generate a complete, conversion-focused Puck page JSON for the user's request.\n\nUser Request:\n${opts.prompt}`;
 
   let rawText: string;
