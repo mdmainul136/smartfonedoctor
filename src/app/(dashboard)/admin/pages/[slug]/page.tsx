@@ -4,7 +4,7 @@ import { useState, useEffect, use } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { INITIAL_CMS_PAGES, CMSPage } from "@/lib/cmsData";
-import { getCmsPageForEditorAction, upsertCmsPageAction } from "@/actions/cmsPages";
+import { getCmsPageForEditorAction } from "@/actions/cmsPages";
 import {
   ArrowLeft,
   Save,
@@ -63,14 +63,23 @@ export default function DedicatedPageEditor({
     setPage((prev) => (prev ? { ...prev, [field]: value, lastEdited: "Just now" } : prev));
   };
 
-  /** Writes the page to the database and reports the real result. */
+  /** Writes the page to the database via stable REST route (immune to deployment action skew). */
   const persist = async (next: CMSPage, successMsg: string): Promise<boolean> => {
     setErrorToast(null);
-    const res = await upsertCmsPageAction(next).catch((err: unknown) => ({
-      success: false as const,
-      error: err instanceof Error ? err.message : String(err),
-      page: undefined,
-    }));
+    let res: { success: boolean; page?: CMSPage; error?: string };
+    try {
+      const httpRes = await fetch("/api/admin/cms-pages/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ page: next }),
+      });
+      res = (await httpRes.json()) as { success: boolean; page?: CMSPage; error?: string };
+    } catch (err) {
+      res = {
+        success: false,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
     if (!res.success) {
       setErrorToast(`Not saved: ${res.error ?? "unknown error"}`);
       return false;

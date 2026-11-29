@@ -1,4 +1,5 @@
 import type { GeneralComponents } from "@/puck/widgets/general";
+import type { HeroComponents } from "@/puck/widgets/heroes";
 import type { Data, RichText, Slot } from "@puckeditor/core";
 
 export type BlockVisibility = {
@@ -849,7 +850,8 @@ export type PuckComponents = {
   SpacerDividerBlock: SpacerDividerBlockProps;
   HtmlBlock: HtmlBlockProps;
   GoogleMapBlock: GoogleMapBlockProps;
-} & GeneralComponents;
+} & GeneralComponents &
+  HeroComponents;
 
 export type PuckPageData = Data<PuckComponents>;
 

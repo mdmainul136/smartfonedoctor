@@ -14,6 +14,7 @@ import { RenderItemIcon, SectionWrapper, buildContainerLayoutStyle, buildRespons
 import { ColumnBlock } from "./column.render";
 import { LegalDocument } from "@/puck/components/LegalDocument";
 import { generalWidgets, type GeneralComponents } from "./general.render";
+import { heroWidgets, type HeroComponents } from "./heroes.render";
 function normalizeCssUnit(val?: string, fallback?: string): string | undefined {
     const trimmed = (val || "").trim();
     if (!trimmed)
@@ -22,6 +23,8 @@ function normalizeCssUnit(val?: string, fallback?: string): string | undefined {
 }
 export const puckConfig: Config<PuckComponents> = {
     components: {
+        // 10 Architectural Hero Widgets (src/puck/widgets/heroes.tsx)
+        ...(heroWidgets as unknown as Config<HeroComponents>["components"]),
         // Icon Box, Image Box, Gallery, Before/After… (src/puck/widgets/general.tsx)
         ...(generalWidgets as unknown as Config<GeneralComponents>["components"]),
         HeroBlock: {

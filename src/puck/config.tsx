@@ -38,6 +38,7 @@ import { createVisibilityField } from "@/puck/fields/VisibilityField";
 import { ColumnBlock } from "@/puck/layout/ElementorColumn";
 import { LegalDocument } from "@/puck/components/LegalDocument";
 import { generalWidgets, type GeneralComponents } from "@/puck/widgets/general";
+import { heroWidgets, HERO_WIDGET_NAMES, type HeroComponents } from "@/puck/widgets/heroes";
 
 const ALIGN_FIELD = {
   type: "radio" as const,
@@ -79,6 +80,10 @@ function resolveLockPermissions<T extends { locked?: boolean }>(
 
 export const puckConfig: Config<PuckComponents> = {
   categories: {
+    heroes: {
+      title: "Hero Designs (10)",
+      components: HERO_WIDGET_NAMES,
+    },
     layout: {
       title: "Layout (Flexbox & Grid)",
       components: ["FlexBlock", "GridBlock", "ContainerBlock", "ColumnBlock"],
@@ -147,6 +152,8 @@ export const puckConfig: Config<PuckComponents> = {
     },
   },
   components: {
+    // 10 Architectural Hero Widgets (src/puck/widgets/heroes.tsx)
+    ...(heroWidgets as unknown as Config<HeroComponents>["components"]),
     // Icon Box, Image Box, Gallery, Before/After… (src/puck/widgets/general.tsx)
     ...(generalWidgets as unknown as Config<GeneralComponents>["components"]),
     HeroBlock: {

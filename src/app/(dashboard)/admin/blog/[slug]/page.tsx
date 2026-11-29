@@ -34,7 +34,7 @@ import {
   type BlogCategoryTaxonomy,
 } from "@/lib/blogData";
 import { getTaxonomyAction } from "@/actions/taxonomy";
-import { getBlogPostAdminAction, upsertBlogPostAction } from "@/actions/blog";
+import { getBlogPostAdminAction } from "@/actions/blog";
 import RichTextEditor from "@/components/admin/RichTextEditor";
 import MediaModal from "@/components/admin/MediaModal";
 import RankMathSeoSuite from "@/components/admin/RankMathSeoSuite";
@@ -204,14 +204,24 @@ export default function BlogPostEditorPage({ params }: EditorPageProps) {
     }));
   };
 
-  // Save Post
+  // Save Post via stable REST endpoint (immune to deployment Server Action skew)
   const handleSave = async () => {
     if (!article.title.trim() || !article.slug.trim()) {
       alert("Please provide both an Article Title and a URL slug.");
       return;
     }
 
-    const res = await upsertBlogPostAction(article).catch((err: unknown) => ({ success: false, error: String(err) }));
+    let res: { success: boolean; error?: string };
+    try {
+      const httpRes = await fetch("/api/admin/blog/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ article }),
+      });
+      res = (await httpRes.json()) as { success: boolean; error?: string };
+    } catch (err) {
+      res = { success: false, error: err instanceof Error ? err.message : String(err) };
+    }
     if (!res.success) {
       alert(`Not saved: ${res.error ?? "unknown error"}`);
       return;

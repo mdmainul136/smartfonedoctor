@@ -24,9 +24,18 @@ const SOURCES: { from: string; to: string; rewrite?: Record<string, string> }[] 
     to: `${OUT_DIR}/general.render.tsx`,
   },
   {
+    // 10 Architectural Hero Widgets (Slider, Split, Bento, Device Finder…).
+    from: "src/puck/widgets/heroes.tsx",
+    to: `${OUT_DIR}/heroes.render.tsx`,
+  },
+  {
     from: "src/puck/config.tsx",
     to: `${OUT_DIR}/config.render.tsx`,
-    rewrite: { "@/puck/layout/ElementorColumn": "./column.render", "@/puck/widgets/general": "./general.render" },
+    rewrite: {
+      "@/puck/layout/ElementorColumn": "./column.render",
+      "@/puck/widgets/general": "./general.render",
+      "@/puck/widgets/heroes": "./heroes.render",
+    },
   },
   {
     // The site's coded sections without their editor fields.
