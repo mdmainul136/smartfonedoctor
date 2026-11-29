@@ -163,7 +163,7 @@ export const SITE_SECTIONS: Record<string, HostSection> = {
     fields: {
       cards: {
         type: "array",
-        label: "Cards (4 slots: 2 white, then 2 with a photo)",
+        label: "Cards (4 bento slots: Warranty, Pre-Owned, Android, Apple/OEM)",
         max: 4,
         getItemSummary: (item: { title?: string }) => item.title || "Card",
         defaultItemProps: { tag: "", title: "", text: "", linkText: "", linkHref: "", image: "" },
