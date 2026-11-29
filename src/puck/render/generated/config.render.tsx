@@ -7,7 +7,7 @@
 import React from "react";
 import { BuilderLink as Link, MissingHostWidget, getBuilderHost } from "@/puck/host";
 import type { Config } from "@puckeditor/core";
-import { ArrowRight, ExternalLink, Star, MapPin, Phone, Clock, Check, CheckCircle2, Calendar, ShieldCheck, ChevronDown, ChevronRight, Sparkles } from "lucide-react";
+import { ArrowRight, ExternalLink, Star, MapPin, Phone, Clock, Check, CheckCircle2, Calendar, ShieldCheck, ChevronDown, ChevronRight } from "lucide-react";
 import { scopeCustomCss } from "@/puck/core/customCss";
 import type { PuckComponents } from "@/puck/types";
 import { RenderItemIcon, SectionWrapper, buildContainerLayoutStyle, buildResponsiveMediaCss, buildVisibilityCss, FaqAccordionCard, sanitizeSectionId } from "@/puck/components/shared";
@@ -31,39 +31,42 @@ export const puckConfig: Config<PuckComponents> = {
                 const scopedCss = customCss ? scopeCustomCss(customCss, safeId) : "";
                 const responsiveCss = buildResponsiveMediaCss(safeId, responsive);
                 const visibilityCss = buildVisibilityCss(safeId, visibility);
-                return (<section id={`sfd-section-${safeId}`} style={{
-                        backgroundColor: bgColor || "#0f172a",
-                        color: textColor || "#ffffff",
-                        padding: padding || "56px 36px",
-                        textAlign: align || "left"
-                    }} className="relative transition-all w-full">
+                const isCenter = align === "center";
+                return (<section id={`sfd-section-${safeId}`} className="relative transition-all w-full bg-[#fcfcfc] pt-3 pb-6 px-3 sm:px-6">
             {scopedCss && <style dangerouslySetInnerHTML={{ __html: scopedCss }}/>}
             {responsiveCss && (<style dangerouslySetInnerHTML={{ __html: responsiveCss }}/>)}
             {visibilityCss && (<style dangerouslySetInnerHTML={{ __html: visibilityCss }}/>)}
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-              {badgeText && (<div className="inline-block mb-3">
-                  <span style={{
-                            backgroundColor: badgeBg || "rgba(0, 150, 145, 0.18)",
-                            color: badgeColor || "#5eead4"
-                        }} className="px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider inline-block">
-                    {badgeText}
-                  </span>
-                </div>)}
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight mb-4 leading-tight">
-                {heading}
-              </h1>
-              {subheading && (<p className="text-sm sm:text-base opacity-90 max-w-2xl mb-8 leading-relaxed" style={{
-                            marginLeft: align === "center" ? "auto" : undefined,
-                            marginRight: align === "center" ? "auto" : undefined
+            <div style={{
+                        backgroundColor: bgColor || "#1d1c1a",
+                        color: textColor || "#fcfcfc",
+                        padding: padding || "56px 40px",
+                        textAlign: align || "left"
+                    }} className="max-w-[1265px] mx-auto rounded-3xl sm:rounded-[32px] overflow-hidden shadow-sm border border-black/10">
+              <div className={isCenter ? "max-w-3xl mx-auto" : "max-w-2xl"}>
+                {badgeText && (<div className="inline-block mb-4">
+                    <span style={{
+                            backgroundColor: badgeBg || "rgba(255, 255, 255, 0.14)",
+                            color: badgeColor || "#f5f5f4"
+                        }} className="px-3.5 py-1 rounded-full text-xs font-medium tracking-wide inline-block border border-white/10">
+                      {badgeText}
+                    </span>
+                  </div>)}
+                <h1 className="text-3xl sm:text-4xl lg:text-[46px] font-bold tracking-[-0.02em] mb-4 leading-[1.15] text-balance">
+                  {heading}
+                </h1>
+                {subheading && (<p className="text-sm sm:text-base opacity-85 max-w-xl mb-7 leading-relaxed" style={{
+                            marginLeft: isCenter ? "auto" : undefined,
+                            marginRight: isCenter ? "auto" : undefined
                         }}>
-                  {subheading}
-                </p>)}
-              {ctaText && (<div>
-                  <Link href={ctaLink || "/schedule-repair"} style={{ backgroundColor: accentColor || "#00807A" }} className="inline-flex items-center gap-2 px-6 py-3.5 rounded-lg text-white font-bold text-sm shadow-lg hover:brightness-110 transition active:scale-95">
-                    <span>{ctaText}</span>
-                    <ArrowRight className="w-4 h-4"/>
-                  </Link>
-                </div>)}
+                    {subheading}
+                  </p>)}
+                {ctaText && (<div>
+                    <Link href={ctaLink || "/schedule-repair"} style={{ backgroundColor: accentColor || "#00807A" }} className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full text-white font-semibold text-sm tracking-wide shadow-sm hover:brightness-110 transition active:scale-95">
+                      <span>{ctaText}</span>
+                      <ArrowRight className="w-4 h-4"/>
+                    </Link>
+                  </div>)}
+              </div>
             </div>
           </section>);
             }
@@ -111,37 +114,41 @@ export const puckConfig: Config<PuckComponents> = {
                             if (item.rowSpan === "2")
                                 cardStyle.gridRow = "span 2";
                         }
-                        return (<div key={idx} style={cardStyle} className={`p-5 border relative transition-all duration-200 hover:shadow-md ${item.highlight ? "ring-2 ring-[#00807A] shadow-md" : ""}`}>
-                    <div className="flex items-center justify-between gap-2 mb-3">
-                      <div className="flex items-center gap-2">
-                        {item.icon && item.icon !== "None" && (<div style={{
-                                    backgroundColor: `${accentColor || "#00807A"}15`,
-                                    color: accentColor || "#00807A"
-                                }} className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0">
-                            <RenderItemIcon name={item.icon} className="w-4 h-4"/>
-                          </div>)}
-                        {item.badge && (<span style={{
-                                    backgroundColor: `${accentColor || "#00807A"}15`,
-                                    color: accentColor || "#00807A"
-                                }} className="text-[11px] font-bold px-2.5 py-0.5 rounded-full">
-                            {item.badge}
+                        const isExternalHref = Boolean(item.link && /^https?:\/\//i.test(item.link));
+                        const cardAccent = accentColor || "#00807A";
+                        const resolvedCardStyle: React.CSSProperties = {
+                            ...cardStyle,
+                            backgroundColor: cardBgColor || "#ffffff",
+                            borderColor: item.highlight ? cardAccent : cardBorderColor || "#e5e5e3",
+                            borderRadius: borderRadius || "16px"
+                        };
+                        return (<div key={idx} style={resolvedCardStyle} className="p-6 border relative transition-all duration-200 hover:shadow-md hover:border-neutral-300 flex flex-col h-full">
+                    {(item.badge || item.price || (item.icon && item.icon !== "None")) && (<div className="flex items-center justify-between gap-3 mb-3.5 pb-3 border-b border-neutral-100">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          {item.icon && item.icon !== "None" && (<span style={{ color: cardAccent }} className="shrink-0">
+                              <RenderItemIcon name={item.icon} className="w-3.5 h-3.5"/>
+                            </span>)}
+                          {item.badge && (<span style={{ color: cardAccent }} className="text-[11px] font-semibold uppercase tracking-wider truncate">
+                              {item.badge}
+                            </span>)}
+                        </div>
+                        {item.price && (<span className="text-xs sm:text-sm font-bold text-[#1d1c1a] tabular-nums whitespace-nowrap shrink-0">
+                            {item.price}
                           </span>)}
-                      </div>
-                      {item.price && (<span className="text-xs sm:text-sm font-extrabold text-gray-900">
-                          {item.price}
-                        </span>)}
-                    </div>
-                    <h3 className="text-base font-bold mb-1.5 text-gray-900">
+                      </div>)}
+                    <h3 className="text-[17px] font-bold tracking-tight mb-2 text-[#1d1c1a] leading-snug">
                       {item.title}
                     </h3>
-                    <p className="text-xs sm:text-sm opacity-75 leading-relaxed text-gray-600">
+                    <p className="text-[13.5px] leading-relaxed text-neutral-600 flex-1">
                       {item.description}
                     </p>
-                    {(item.link || item.linkText) && (<div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between">
-                        <Link href={item.link || "/schedule-repair"} style={{ color: accentColor || "#00807A" }} className="text-xs font-bold hover:underline inline-flex items-center gap-1 group">
-                          <span>{item.linkText || "Learn More"}</span>
-                          <ExternalLink className="w-3.5 h-3.5 opacity-70 group-hover:opacity-100 transition-opacity"/>
-                        </Link>
+                    {(item.link || item.linkText) && (<div className="mt-auto pt-4">
+                        <div className="pt-3.5 border-t border-neutral-100 flex items-center justify-between">
+                          <Link href={item.link || "/schedule-repair"} style={{ color: cardAccent }} className="text-xs font-semibold hover:underline inline-flex items-center gap-1.5 group">
+                            <span>{item.linkText || "Learn More"}</span>
+                            {isExternalHref ? (<ExternalLink className="w-3.5 h-3.5 opacity-75 group-hover:opacity-100 transition-opacity"/>) : (<ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5"/>)}
+                          </Link>
+                        </div>
                       </div>)}
                   </div>);
                     })}
@@ -220,7 +227,7 @@ export const puckConfig: Config<PuckComponents> = {
                   {subheading}
                 </p>)}
               {ctaText && (<div>
-                  <Link href={ctaLink || "/schedule-repair"} style={{ backgroundColor: accentColor || "#00807A" }} className="inline-flex items-center gap-2 px-6 py-3 rounded-lg text-white text-xs sm:text-sm font-bold shadow hover:brightness-110 transition active:scale-95">
+                  <Link href={ctaLink || "/schedule-repair"} style={{ backgroundColor: accentColor || "#00807A" }} className="inline-flex items-center gap-2 px-7 py-3 rounded-full text-white text-xs sm:text-sm font-semibold shadow-sm hover:brightness-110 transition active:scale-95">
                     <span>{ctaText}</span>
                     <ArrowRight className="w-3.5 h-3.5"/>
                   </Link>
@@ -228,8 +235,8 @@ export const puckConfig: Config<PuckComponents> = {
             </div>
             <div className="space-y-3">
               {(items || []).map((item, idx) => (<div key={idx} style={{
-                        backgroundColor: cardBgColor || "#f8fafc",
-                        borderColor: cardBorderColor || "#e2e8f0",
+                        backgroundColor: cardBgColor || "#fcfcfc",
+                        borderColor: cardBorderColor || "#e5e5e3",
                         borderRadius: borderRadius || "12px"
                     }} className="p-5 border shadow-2xs">
                   <div className="flex items-center gap-2 mb-1.5">
@@ -260,7 +267,23 @@ export const puckConfig: Config<PuckComponents> = {
                     justifyContent: isCenter ? "center" : undefined
                 });
                 const isFlex = displayLayout === "flex";
+                const validFaqItems = (items || []).filter((faq) => Boolean(faq?.title?.trim()) && Boolean(faq?.description?.trim()));
+                const faqJsonLd = validFaqItems.length > 0
+                    ? {
+                        "@context": "https://schema.org",
+                        "@type": "FAQPage",
+                        mainEntity: validFaqItems.map((faq) => ({
+                            "@type": "Question",
+                            name: faq.title.trim(),
+                            acceptedAnswer: {
+                                "@type": "Answer",
+                                text: faq.description.trim()
+                            }
+                        }))
+                    }
+                    : null;
                 return (<SectionWrapper id={id} bgColor={bgColor} textColor={textColor} padding={padding} align={align} customCss={customCss} responsive={responsive} responsiveGridCols={gridColumns}>
+            {faqJsonLd && (<script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}/>)}
             <div className="max-w-7xl mx-auto px-4 sm:px-6">
               {heading && (<h2 className={`text-2xl sm:text-3xl font-extrabold tracking-tight mb-2 ${isCenter ? "text-center" : "text-left"}`}>
                   {heading}
@@ -275,7 +298,7 @@ export const puckConfig: Config<PuckComponents> = {
                         ...containerStyle,
                         marginLeft: isCenter ? "auto" : undefined,
                         marginRight: isCenter ? "auto" : undefined
-                    }} className={`w-full max-w-3xl text-left ${isCenter ? "mx-auto" : ""} ${isFlex ? "sfd-dynamic-flex" : "sfd-dynamic-grid"}`}>
+                    }} className={`w-full ${(gridColumns || 1) >= 2 ? "max-w-5xl" : "max-w-3xl"} text-left ${isCenter ? "mx-auto" : ""} ${isFlex ? "sfd-dynamic-flex" : "sfd-dynamic-grid"}`}>
                 {(items || []).map((faq, idx) => (<FaqAccordionCard key={idx} item={faq} displayLayout={displayLayout} cardBgColor={cardBgColor} cardBorderColor={cardBorderColor} borderRadius={borderRadius} accentColor={accentColor}/>))}
               </div>
             </div>
@@ -289,20 +312,24 @@ export const puckConfig: Config<PuckComponents> = {
                 const finalCtaText = ctaText || rest?.buttonText || "Schedule Repair Now";
                 const finalCtaLink = ctaLink || rest?.buttonLink || "/schedule-repair";
                 const isCenter = (align || "center") === "center";
-                return (<SectionWrapper id={id} bgColor={bgColor} textColor={textColor} padding={padding} align={align || "center"} customCss={customCss} responsive={responsive}>
-            <div className="max-w-7xl mx-auto px-4 sm:px-6">
-              {finalHeading && (<h2 className={`text-2xl sm:text-3xl font-extrabold tracking-tight mb-2 ${isCenter ? "text-center" : "text-left"}`} style={{ color: textColor || "#ffffff" }}>
+                return (<SectionWrapper id={id} bgColor="#fcfcfc" textColor={textColor} padding="24px 16px" align={align || "center"} customCss={customCss} responsive={responsive}>
+            <div style={{
+                        backgroundColor: bgColor || "#1d1c1a",
+                        color: textColor || "#fcfcfc",
+                        padding: padding || "52px 40px"
+                    }} className="max-w-[1265px] mx-auto rounded-3xl sm:rounded-[32px] border border-black/10 shadow-sm">
+              {finalHeading && (<h2 className={`text-2xl sm:text-3xl font-bold tracking-tight mb-2.5 text-balance ${isCenter ? "text-center" : "text-left"}`} style={{ color: textColor || "#fcfcfc" }}>
                   {finalHeading}
                 </h2>)}
-              {subheading && (<p className={`text-sm opacity-80 mb-6 max-w-2xl leading-relaxed ${isCenter ? "mx-auto text-center" : "text-left"}`} style={{
-                            color: textColor || "#ffffff",
+              {subheading && (<p className={`text-sm sm:text-base opacity-80 mb-7 max-w-xl leading-relaxed ${isCenter ? "mx-auto text-center" : "text-left"}`} style={{
+                            color: textColor || "#fcfcfc",
                             marginLeft: isCenter ? "auto" : undefined,
                             marginRight: isCenter ? "auto" : undefined
                         }}>
                   {subheading}
                 </p>)}
-              <div className={`mt-4 flex ${isCenter ? "justify-center" : "justify-start"}`}>
-                <Link href={finalCtaLink} style={{ backgroundColor: accentColor || "#00807A" }} className="inline-flex items-center gap-2 px-8 py-3.5 rounded-lg text-white text-sm font-bold shadow-md hover:brightness-110 transition active:scale-95">
+              <div className={`flex ${isCenter ? "justify-center" : "justify-start"}`}>
+                <Link href={finalCtaLink} style={{ backgroundColor: accentColor || "#00807A" }} className="inline-flex items-center gap-2 px-8 py-3.5 rounded-full text-white text-sm font-semibold shadow-sm hover:brightness-110 transition active:scale-95">
                   <span>{finalCtaText}</span>
                   <ArrowRight className="w-4 h-4"/>
                 </Link>
@@ -360,7 +387,7 @@ export const puckConfig: Config<PuckComponents> = {
         },
         StatsCounterRowBlock: {
             label: "Stats Counter Row",
-            render: ({ id, heading, subheading, columns = 4, items = [], bgColor = "#0f172a", textColor = "#ffffff", accentColor = "#00807A", padding = "48px 24px", customCss, visibility, }: any) => {
+            render: ({ id, heading, subheading, columns = 4, items = [], bgColor = "#1d1c1a", textColor = "#ffffff", accentColor = "#00807A", padding = "48px 24px", customCss, visibility, }: any) => {
                 const safeId = sanitizeSectionId(id, "stats-row");
                 const scopedCss = customCss ? scopeCustomCss(customCss, safeId) : "";
                 const visibilityCss = buildVisibilityCss(safeId, visibility);
@@ -401,7 +428,7 @@ export const puckConfig: Config<PuckComponents> = {
         },
         StepProcessBlock: {
             label: "Step-by-Step Process",
-            render: ({ id, heading, subheading, layout = "horizontal", steps = [], bgColor = "#f8fafc", textColor = "#0f172a", accentColor = "#00807A", padding = "56px 24px", customCss, visibility, }: any) => {
+            render: ({ id, heading, subheading, layout = "horizontal", steps = [], bgColor = "#fcfcfc", textColor = "#1d1c1a", accentColor = "#00807A", padding = "56px 24px", customCss, visibility, }: any) => {
                 const safeId = sanitizeSectionId(id, "step-process");
                 const scopedCss = customCss ? scopeCustomCss(customCss, safeId) : "";
                 const visibilityCss = buildVisibilityCss(safeId, visibility);
@@ -426,35 +453,33 @@ export const puckConfig: Config<PuckComponents> = {
                       <div>
                         <div className="flex items-center justify-between mb-4">
                           <span style={{
-                                backgroundColor: `${accentColor}15`,
-                                color: accentColor
-                            }} className="inline-flex items-center justify-center w-10 h-10 rounded-xl font-black text-sm">
+                                backgroundColor: accentColor
+                            }} className="inline-flex items-center justify-center w-9 h-9 rounded-full text-white font-bold text-xs tabular-nums">
                             {st.stepNumber || `0${idx + 1}`}
                           </span>
-                          {st.badge && (<span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+                          {st.badge && (<span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
                               {st.badge}
                             </span>)}
                         </div>
-                        <h3 className="text-base font-bold mb-2 text-gray-900">{st.title}</h3>
-                        <p className="text-xs text-gray-600 leading-relaxed">{st.description}</p>
+                        <h3 className="text-base font-bold mb-2 text-[#1d1c1a]">{st.title}</h3>
+                        <p className="text-xs text-neutral-600 leading-relaxed">{st.description}</p>
                       </div>
                     </div>))}
                 </div>) : (<div className="max-w-3xl mx-auto space-y-4">
-                  {steps.map((st: any, idx: number) => (<div key={idx} className="p-5 rounded-xl bg-white border border-gray-200/80 flex items-start gap-4 shadow-xs">
+                  {steps.map((st: any, idx: number) => (<div key={idx} className="p-5 rounded-2xl bg-white border border-neutral-200/80 flex items-start gap-4 shadow-xs">
                       <span style={{
-                                backgroundColor: `${accentColor}15`,
-                                color: accentColor
-                            }} className="inline-flex shrink-0 items-center justify-center w-10 h-10 rounded-xl font-black text-sm">
+                                backgroundColor: accentColor
+                            }} className="inline-flex shrink-0 items-center justify-center w-9 h-9 rounded-full text-white font-bold text-xs tabular-nums">
                         {st.stepNumber || `0${idx + 1}`}
                       </span>
                       <div className="flex-1">
                         <div className="flex items-center justify-between gap-2 mb-1">
-                          <h3 className="text-sm sm:text-base font-bold text-gray-900">{st.title}</h3>
-                          {st.badge && (<span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+                          <h3 className="text-sm sm:text-base font-bold text-[#1d1c1a]">{st.title}</h3>
+                          {st.badge && (<span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
                               {st.badge}
                             </span>)}
                         </div>
-                        <p className="text-xs text-gray-600 leading-relaxed">{st.description}</p>
+                        <p className="text-xs text-neutral-600 leading-relaxed">{st.description}</p>
                       </div>
                     </div>))}
                 </div>)}
@@ -464,7 +489,7 @@ export const puckConfig: Config<PuckComponents> = {
         },
         TestimonialBlock: {
             label: "Customer Testimonials",
-            render: ({ id, heading, subheading, columns = 3, items = [], bgColor = "#ffffff", textColor = "#0f172a", cardBgColor = "#f8fafc", accentColor = "#00807A", padding = "56px 24px", customCss, visibility, }: any) => {
+            render: ({ id, heading, subheading, columns = 3, items = [], bgColor = "#ffffff", textColor = "#1d1c1a", cardBgColor = "#fcfcfc", accentColor = "#00807A", padding = "56px 24px", customCss, visibility, }: any) => {
                 const safeId = sanitizeSectionId(id, "testimonials");
                 const scopedCss = customCss ? scopeCustomCss(customCss, safeId) : "";
                 const visibilityCss = buildVisibilityCss(safeId, visibility);
@@ -521,7 +546,7 @@ export const puckConfig: Config<PuckComponents> = {
         },
         PricingTableBlock: {
             label: "Pricing & Services Table",
-            render: ({ id, heading, subheading, items = [], bgColor = "#f8fafc", textColor = "#0f172a", cardBgColor = "#ffffff", accentColor = "#00807A", padding = "56px 24px", customCss, visibility, }: any) => {
+            render: ({ id, heading, subheading, items = [], bgColor = "#fcfcfc", textColor = "#1d1c1a", cardBgColor = "#ffffff", accentColor = "#00807A", padding = "56px 24px", customCss, visibility, }: any) => {
                 const safeId = sanitizeSectionId(id, "pricing-table");
                 const scopedCss = customCss ? scopeCustomCss(customCss, safeId) : "";
                 const visibilityCss = buildVisibilityCss(safeId, visibility);
@@ -543,39 +568,39 @@ export const puckConfig: Config<PuckComponents> = {
                 </div>)}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 {items.map((it: any, idx: number) => (<div key={idx} style={{ backgroundColor: cardBgColor }} className={`relative p-6 rounded-2xl flex flex-col justify-between transition ${it.popular
-                            ? "border-2 border-[#00807A] shadow-lg scale-[1.02]"
-                            : "border border-gray-200/80 shadow-xs hover:shadow-md"}`}>
+                            ? "border-2 border-[#00807A] shadow-md"
+                            : "border border-[#e5e5e3] shadow-xs hover:shadow-md"}`}>
                     {it.badge && (<span style={{
-                                backgroundColor: it.popular ? accentColor : "#e2e8f0",
-                                color: it.popular ? "#ffffff" : "#334155"
-                            }} className="absolute -top-3 left-6 px-3 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shadow-2xs">
+                                backgroundColor: it.popular ? accentColor : "#1d1c1a",
+                                color: "#ffffff"
+                            }} className="absolute -top-3 left-6 px-3 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider shadow-2xs">
                         {it.badge}
                       </span>)}
                     <div>
-                      {it.device && (<div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
+                      {it.device && (<div className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider mb-1">
                           {it.device}
                         </div>)}
-                      <h3 className="text-base font-bold text-gray-900 mb-3">{it.service}</h3>
+                      <h3 className="text-base font-bold text-[#1d1c1a] mb-3">{it.service}</h3>
                       <div className="flex items-baseline gap-1 mb-4">
-                        <span style={{ color: accentColor }} className="text-3xl font-black tracking-tight">
+                        <span style={{ color: accentColor }} className="text-3xl font-bold tracking-tight tabular-nums">
                           {it.price}
                         </span>
-                        <span className="text-xs text-gray-500 font-medium">starting</span>
+                        <span className="text-xs text-neutral-500 font-medium">starting</span>
                       </div>
-                      <div className="space-y-2 py-3 border-t border-gray-100 text-xs text-gray-600 mb-6">
+                      <div className="space-y-2 py-3 border-t border-neutral-100 text-xs text-neutral-600 mb-6">
                         {it.turnaround && (<div className="flex items-center gap-1.5">
-                            <Clock className="w-3.5 h-3.5 text-gray-400"/>
+                            <Clock className="w-3.5 h-3.5 text-neutral-400"/>
                             <span>{it.turnaround} average turnaround</span>
                           </div>)}
                         {it.warranty && (<div className="flex items-center gap-1.5">
-                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600"/>
+                            <ShieldCheck className="w-3.5 h-3.5 text-[#00807A]"/>
                             <span>{it.warranty} warranty</span>
                           </div>)}
                       </div>
                     </div>
                     <Link href={it.ctaLink || "/schedule-repair"} style={{
-                            backgroundColor: it.popular ? accentColor : "#0f172a"
-                        }} className="w-full py-2.5 px-4 rounded-xl text-center text-xs font-bold text-white shadow-xs hover:brightness-110 transition active:scale-95 block">
+                            backgroundColor: it.popular ? accentColor : "#1d1c1a"
+                        }} className="w-full py-2.5 px-4 rounded-full text-center text-xs font-semibold text-white shadow-xs hover:brightness-110 transition active:scale-95 block">
                       {it.ctaText || "Book Repair"}
                     </Link>
                   </div>))}
@@ -586,7 +611,7 @@ export const puckConfig: Config<PuckComponents> = {
         },
         StoreCardBlock: {
             label: "Store Location Card",
-            render: ({ id, storeName, badge, address, phone, hoursText, gmbUrl = "https://share.google/gTlyWLewR88ToAdJQ", appointmentUrl = "/schedule-repair", accentColor = "#00807A", bgColor = "#ffffff", textColor = "#0f172a", padding = "32px 24px", customCss, visibility, }: any) => {
+            render: ({ id, storeName, badge, address, phone, hoursText, gmbUrl = "https://share.google/gTlyWLewR88ToAdJQ", appointmentUrl = "/schedule-repair", accentColor = "#00807A", bgColor = "#ffffff", textColor = "#1d1c1a", padding = "32px 24px", customCss, visibility, }: any) => {
                 const safeId = sanitizeSectionId(id, "store-card");
                 const scopedCss = customCss ? scopeCustomCss(customCss, safeId) : "";
                 const visibilityCss = buildVisibilityCss(safeId, visibility);
@@ -601,23 +626,20 @@ export const puckConfig: Config<PuckComponents> = {
                 {visibilityCss && <style dangerouslySetInnerHTML={{ __html: visibilityCss }}/>}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
                   <div>
-                    {badge && (<span style={{
-                            backgroundColor: `${accentColor}15`,
-                            color: accentColor
-                        }} className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider mb-1.5">
+                    {badge && (<span style={{ color: accentColor }} className="inline-block text-[11px] font-semibold uppercase tracking-wider mb-1">
                         {badge}
                       </span>)}
-                    <h3 className="text-lg font-bold">{storeName}</h3>
+                    <h3 className="text-lg font-bold text-[#1d1c1a]">{storeName}</h3>
                   </div>
                   <div className="flex items-center gap-2">
-                    <a href={`tel:${phone.replace(/\D/g, "")}`} style={{ backgroundColor: accentColor }} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-white text-xs font-bold hover:brightness-110 transition">
+                    <a href={`tel:${phone.replace(/\D/g, "")}`} style={{ backgroundColor: accentColor }} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-white text-xs font-semibold hover:brightness-110 transition">
                       <Phone className="w-3.5 h-3.5"/>
                       <span>Call Store</span>
                     </a>
-                    <a href={gmbUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-semibold transition">
-                      <MapPin className="w-3.5 h-3.5 text-gray-600"/>
+                    <a href={gmbUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-neutral-100 hover:bg-neutral-200 text-[#1d1c1a] text-xs font-semibold transition">
+                      <MapPin className="w-3.5 h-3.5 text-neutral-600"/>
                       <span>Directions</span>
-                      <ExternalLink className="w-3 h-3 text-gray-400"/>
+                      <ExternalLink className="w-3 h-3 text-neutral-400"/>
                     </a>
                   </div>
                 </div>
@@ -638,7 +660,7 @@ export const puckConfig: Config<PuckComponents> = {
         },
         BookingFormBlock: {
             label: "Interactive Booking Form",
-            render: ({ id, mode = "interactive", heading = "Schedule Your Same-Day Repair", subheading, badge = "Priority Bench Check-In", buttonText = "Schedule Repair Now", redirectUrl = "/schedule-repair", accentColor = "#00807A", bgColor = "#ffffff", textColor = "#0f172a", cardBgColor = "#1e293b", padding = "32px 16px", customCss, visibility, }: any) => {
+            render: ({ id, mode = "interactive", heading = "Schedule Your Same-Day Repair", subheading, badge = "Priority Bench Check-In", buttonText = "Schedule Repair Now", redirectUrl = "/schedule-repair", accentColor = "#00807A", bgColor = "#ffffff", textColor = "#1d1c1a", cardBgColor = "#1d1c1a", padding = "32px 16px", customCss, visibility, }: any) => {
                 const safeId = sanitizeSectionId(id, "form");
                 const scopedCss = customCss ? scopeCustomCss(customCss, safeId) : "";
                 const visibilityCss = buildVisibilityCss(safeId, visibility);
@@ -652,11 +674,7 @@ export const puckConfig: Config<PuckComponents> = {
               {visibilityCss && <style dangerouslySetInnerHTML={{ __html: visibilityCss }}/>}
               <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 {(heading || subheading) && (<div className="text-center max-w-2xl mx-auto mb-8">
-                    {badge && (<span style={{
-                                    backgroundColor: `${accentColor}18`,
-                                    color: accentColor
-                                }} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-3">
-                        <Sparkles className="w-3.5 h-3.5"/>
+                    {badge && (<span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full border border-neutral-200 bg-white text-neutral-700 text-xs font-semibold shadow-2xs mb-3">
                         <span>{badge}</span>
                       </span>)}
                     {heading && (<h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight mb-2">
@@ -684,17 +702,13 @@ export const puckConfig: Config<PuckComponents> = {
                     }} className="w-full">
             {scopedCss && <style dangerouslySetInnerHTML={{ __html: scopedCss }}/>}
             {visibilityCss && <style dangerouslySetInnerHTML={{ __html: visibilityCss }}/>}
-            <div className="max-w-4xl mx-auto">
-              <div style={{ backgroundColor: cardBgColor }} className="rounded-3xl border border-white/10 p-6 sm:p-10 shadow-2xl relative overflow-hidden">
+            <div className="max-w-[1265px] mx-auto px-3 sm:px-6">
+              <div style={{ backgroundColor: cardBgColor }} className="rounded-3xl sm:rounded-[32px] border border-white/10 p-6 sm:p-10 shadow-sm relative overflow-hidden text-[#fcfcfc]">
                 <div className="text-center max-w-2xl mx-auto mb-8">
-                  {badge && (<span style={{
-                            backgroundColor: `${accentColor}25`,
-                            color: accentColor
-                        }} className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-3">
-                      <Sparkles className="w-3.5 h-3.5"/>
-                      <span>{badge}</span>
+                  {badge && (<span className="inline-block px-3.5 py-1 rounded-full bg-white/14 border border-white/10 text-[#f5f5f4] text-xs font-medium tracking-wide mb-3">
+                      {badge}
                     </span>)}
-                  {heading && (<h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight mb-3">
+                  {heading && (<h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight mb-3 text-balance">
                       {heading}
                     </h2>)}
                   {subheading && (<p className="text-sm opacity-80 leading-relaxed">
@@ -702,28 +716,28 @@ export const puckConfig: Config<PuckComponents> = {
                     </p>)}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-7 max-w-3xl mx-auto">
                   {[
                         { label: "Step 1", title: "Select Device", desc: "iPhone, Samsung, Mac, iPad" },
                         { label: "Step 2", title: "Choose Branch", desc: "52nd St or Lancaster Ave" },
                         { label: "Step 3", title: "Get Fixed", desc: "30-min express turnaround" },
-                    ].map((s: any, idx: number) => (<div key={idx} className="p-4 rounded-xl bg-white/5 border border-white/10 text-center">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-teal-400 block mb-1">
+                    ].map((s: any, idx: number) => (<div key={idx} className="p-4 rounded-2xl bg-white/5 border border-white/10 text-center">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-300 block mb-1">
                         {s.label}
                       </span>
                       <h4 className="text-sm font-bold text-white mb-0.5">{s.title}</h4>
-                      <p className="text-xs text-gray-400">{s.desc}</p>
+                      <p className="text-xs text-neutral-400">{s.desc}</p>
                     </div>))}
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-                  <Link href={redirectUrl || "/schedule-repair"} style={{ backgroundColor: accentColor }} className="w-full sm:w-auto px-8 py-3.5 rounded-xl text-white font-bold text-sm shadow-lg hover:brightness-110 transition flex items-center justify-center gap-2">
+                  <Link href={redirectUrl || "/schedule-repair"} style={{ backgroundColor: accentColor }} className="w-full sm:w-auto px-8 py-3.5 rounded-full text-white font-semibold text-sm shadow-sm hover:brightness-110 transition flex items-center justify-center gap-2">
                     <Calendar className="w-4 h-4"/>
                     <span>{buttonText}</span>
                     <ArrowRight className="w-4 h-4"/>
                   </Link>
-                  <a href="tel:2155982090" className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm transition flex items-center justify-center gap-2 border border-white/15">
-                    <Phone className="w-4 h-4 text-teal-400"/>
+                  <a href="tel:2155982090" className="w-full sm:w-auto px-6 py-3.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-semibold text-sm transition flex items-center justify-center gap-2 border border-white/15">
+                    <Phone className="w-4 h-4 text-neutral-200"/>
                     <span>Call (215) 598-2090</span>
                   </a>
                 </div>
@@ -734,7 +748,7 @@ export const puckConfig: Config<PuckComponents> = {
         },
         BlogPostGridBlock: {
             label: "Blog Post Grid",
-            render: ({ id, heading = "Expert Repair Guides & Tech News", subheading, columns = 3, items = [], cardBgColor = "#ffffff", accentColor = "#00807A", bgColor = "#f8fafc", textColor = "#0f172a", padding = "56px 24px", customCss, visibility, }: any) => {
+            render: ({ id, heading = "Expert Repair Guides & Tech News", subheading, columns = 3, items = [], cardBgColor = "#ffffff", accentColor = "#00807A", bgColor = "#fcfcfc", textColor = "#1d1c1a", padding = "56px 24px", customCss, visibility, }: any) => {
                 const safeId = sanitizeSectionId(id, "blog-grid");
                 const scopedCss = customCss ? scopeCustomCss(customCss, safeId) : "";
                 const visibilityCss = buildVisibilityCss(safeId, visibility);
@@ -799,7 +813,7 @@ export const puckConfig: Config<PuckComponents> = {
         },
         TabsBlock: {
             label: "Interactive Tabs",
-            render: ({ id, heading = "Specialized Repair Categories", subheading, items = [], accentColor = "#00807A", bgColor = "#ffffff", textColor = "#0f172a", cardBgColor = "#f8fafc", padding = "56px 24px", customCss, visibility, }: any) => {
+            render: ({ id, heading = "Specialized Repair Categories", subheading, items = [], accentColor = "#00807A", bgColor = "#ffffff", textColor = "#1d1c1a", cardBgColor = "#fcfcfc", padding = "56px 24px", customCss, visibility, }: any) => {
                 const safeId = sanitizeSectionId(id, "tabs");
                 const scopedCss = customCss ? scopeCustomCss(customCss, safeId) : "";
                 const visibilityCss = buildVisibilityCss(safeId, visibility);
@@ -881,7 +895,7 @@ export const puckConfig: Config<PuckComponents> = {
         },
         AccordionBlock: {
             label: "Accordion / Expandable Cards",
-            render: ({ id, heading = "Frequently Asked Questions & Policies", subheading, items = [], accentColor = "#00807A", bgColor = "#ffffff", textColor = "#0f172a", cardBgColor = "#f8fafc", padding = "56px 24px", customCss, visibility, }: any) => {
+            render: ({ id, heading = "Frequently Asked Questions & Policies", subheading, items = [], accentColor = "#00807A", bgColor = "#ffffff", textColor = "#1d1c1a", cardBgColor = "#fcfcfc", padding = "56px 24px", customCss, visibility, }: any) => {
                 const safeId = sanitizeSectionId(id, "accordion");
                 const scopedCss = customCss ? scopeCustomCss(customCss, safeId) : "";
                 const visibilityCss = buildVisibilityCss(safeId, visibility);
@@ -906,14 +920,11 @@ export const puckConfig: Config<PuckComponents> = {
                 {items.map((it: any, idx: number) => (<div key={idx} style={{ backgroundColor: cardBgColor }} className="p-5 rounded-2xl border border-gray-200/80 shadow-2xs transition hover:border-gray-300">
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-1.5">
-                          {it.badge && (<span style={{
-                                backgroundColor: `${accentColor}15`,
-                                color: accentColor
-                            }} className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">
+                        <div className="flex items-center gap-2.5 flex-wrap mb-1.5">
+                          {it.badge && (<span style={{ color: accentColor }} className="text-[11px] font-semibold uppercase tracking-wider">
                               {it.badge}
                             </span>)}
-                          <h4 className="text-sm sm:text-base font-bold text-gray-900">
+                          <h4 className="text-sm sm:text-base font-bold text-[#1d1c1a]">
                             {it.title}
                           </h4>
                         </div>
@@ -933,7 +944,7 @@ export const puckConfig: Config<PuckComponents> = {
         },
         TimelineBlock: {
             label: "Milestone & Process Timeline",
-            render: ({ id, heading = "Our 4-Step Express Repair Journey", subheading, items = [], accentColor = "#00807A", bgColor = "#0f172a", textColor = "#ffffff", cardBgColor = "rgba(255, 255, 255, 0.05)", padding = "60px 24px", customCss, visibility, }: any) => {
+            render: ({ id, heading = "Our 4-Step Express Repair Journey", subheading, items = [], accentColor = "#00807A", bgColor = "#1d1c1a", textColor = "#ffffff", cardBgColor = "rgba(255, 255, 255, 0.05)", padding = "60px 24px", customCss, visibility, }: any) => {
                 const safeId = sanitizeSectionId(id, "timeline");
                 const scopedCss = customCss ? scopeCustomCss(customCss, safeId) : "";
                 const visibilityCss = buildVisibilityCss(safeId, visibility);
@@ -993,7 +1004,7 @@ export const puckConfig: Config<PuckComponents> = {
         },
         LogoStripBlock: {
             label: "Partner & Certification Logo Strip",
-            render: ({ id, heading = "Certified by the Industry's Highest Standards", subheading, items = [], accentColor = "#00807A", bgColor = "#f8fafc", textColor = "#0f172a", padding = "48px 24px", customCss, visibility, }: any) => {
+            render: ({ id, heading = "Certified by the Industry's Highest Standards", subheading, items = [], accentColor = "#00807A", bgColor = "#fcfcfc", textColor = "#1d1c1a", padding = "48px 24px", customCss, visibility, }: any) => {
                 const safeId = sanitizeSectionId(id, "logo-strip");
                 const scopedCss = customCss ? scopeCustomCss(customCss, safeId) : "";
                 const visibilityCss = buildVisibilityCss(safeId, visibility);
@@ -1242,7 +1253,7 @@ export const puckConfig: Config<PuckComponents> = {
                     }}>
             {scopedCss && <style dangerouslySetInnerHTML={{ __html: scopedCss }}/>}
             <Tag className={`${defaultSizeClass} tracking-tight leading-tight`} style={{
-                        color: color || "#0f172a",
+                        color: color || "#1d1c1a",
                         fontSize: normalizeCssUnit(fontSize),
                         fontWeight: fontWeight || "700"
                     }}>
@@ -1290,7 +1301,7 @@ export const puckConfig: Config<PuckComponents> = {
                     }
                     : variant === "dark"
                         ? {
-                            backgroundColor: "#0f172a",
+                            backgroundColor: "#1d1c1a",
                             color: textColor || "#ffffff",
                             borderRadius: borderRadius || "8px"
                         }
@@ -1329,7 +1340,7 @@ export const puckConfig: Config<PuckComponents> = {
         SpacerDividerBlock: {
             label: "Spacer / Divider",
             render: ({ mode, height, lineColor }) => (<div style={{ paddingTop: `${(height ?? 24) / 2}px`, paddingBottom: `${(height ?? 24) / 2}px` }} className="w-full">
-          {mode === "divider" && (<hr style={{ borderColor: lineColor || "#e2e8f0" }} className="border-t"/>)}
+          {mode === "divider" && (<hr style={{ borderColor: lineColor || "#e5e5e3" }} className="border-t"/>)}
         </div>)
         },
         HtmlBlock: {

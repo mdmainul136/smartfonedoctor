@@ -16,7 +16,6 @@ import {
   ShieldCheck,
   ChevronDown,
   ChevronRight,
-  Sparkles,
 } from "lucide-react";
 import { scopeCustomCss } from "./core/customCss";
 import type { PuckComponents } from "@/puck/types";
@@ -912,8 +911,8 @@ export const puckConfig: Config<PuckComponents> = {
         ctaLink: "/schedule-repair",
         bgColor: "#ffffff",
         textColor: "#111827",
-        cardBgColor: "#f8fafc",
-        cardBorderColor: "#e2e8f0",
+        cardBgColor: "#fcfcfc",
+        cardBorderColor: "#e5e5e3",
         accentColor: "#00807A",
         padding: "48px 32px",
         borderRadius: "12px",
@@ -1047,8 +1046,8 @@ export const puckConfig: Config<PuckComponents> = {
                 <div
                   key={idx}
                   style={{
-                    backgroundColor: cardBgColor || "#f8fafc",
-                    borderColor: cardBorderColor || "#e2e8f0",
+                    backgroundColor: cardBgColor || "#fcfcfc",
+                    borderColor: cardBorderColor || "#e5e5e3",
                     borderRadius: borderRadius || "12px",
                   }}
                   className="p-5 border shadow-2xs"
@@ -1088,7 +1087,7 @@ export const puckConfig: Config<PuckComponents> = {
         displayLayout: "grid",
         gridColumns: 1,
         gap: "12px",
-        bgColor: "#f8fafc",
+        bgColor: "#fcfcfc",
         textColor: "#111827",
         cardBgColor: "#ffffff",
         cardBorderColor: "#e5e7eb",
@@ -1692,7 +1691,7 @@ export const puckConfig: Config<PuckComponents> = {
           { value: "4.9", suffix: " ★", label: "Google Rating", subtext: "500+ verified reviews" },
           { value: "90", suffix: " days", label: "Warranty Coverage", subtext: "parts & craftsmanship" },
         ],
-        bgColor: "#0f172a",
+        bgColor: "#1d1c1a",
         textColor: "#ffffff",
         accentColor: "#00807A",
         padding: "48px 24px",
@@ -1732,7 +1731,7 @@ export const puckConfig: Config<PuckComponents> = {
         subheading,
         columns = 4,
         items = [],
-        bgColor = "#0f172a",
+        bgColor = "#1d1c1a",
         textColor = "#ffffff",
         accentColor = "#00807A",
         padding = "48px 24px",
@@ -1815,8 +1814,8 @@ export const puckConfig: Config<PuckComponents> = {
           { stepNumber: "03", title: "Precision Bench Repair", description: "Most screen and battery replacements completed in 30-45 minutes.", badge: "Step 3" },
           { stepNumber: "04", title: "Quality Check & Pickup", description: "Comprehensive 18-point functional test and warranty handover.", badge: "Step 4" },
         ],
-        bgColor: "#f8fafc",
-        textColor: "#0f172a",
+        bgColor: "#fcfcfc",
+        textColor: "#1d1c1a",
         accentColor: "#00807A",
         padding: "56px 24px",
         customCss: "",
@@ -1857,8 +1856,8 @@ export const puckConfig: Config<PuckComponents> = {
         subheading,
         layout = "horizontal",
         steps = [],
-        bgColor = "#f8fafc",
-        textColor = "#0f172a",
+        bgColor = "#fcfcfc",
+        textColor = "#1d1c1a",
         accentColor = "#00807A",
         padding = "56px 24px",
         customCss,
@@ -1906,21 +1905,20 @@ export const puckConfig: Config<PuckComponents> = {
                         <div className="flex items-center justify-between mb-4">
                           <span
                             style={{
-                              backgroundColor: `${accentColor}15`,
-                              color: accentColor,
+                              backgroundColor: accentColor,
                             }}
-                            className="inline-flex items-center justify-center w-10 h-10 rounded-xl font-black text-sm"
+                            className="inline-flex items-center justify-center w-9 h-9 rounded-full text-white font-bold text-xs tabular-nums"
                           >
                             {st.stepNumber || `0${idx + 1}`}
                           </span>
                           {st.badge && (
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
                               {st.badge}
                             </span>
                           )}
                         </div>
-                        <h3 className="text-base font-bold mb-2 text-gray-900">{st.title}</h3>
-                        <p className="text-xs text-gray-600 leading-relaxed">{st.description}</p>
+                        <h3 className="text-base font-bold mb-2 text-[#1d1c1a]">{st.title}</h3>
+                        <p className="text-xs text-neutral-600 leading-relaxed">{st.description}</p>
                       </div>
                     </div>
                   ))}
@@ -1930,27 +1928,26 @@ export const puckConfig: Config<PuckComponents> = {
                   {steps.map((st: any, idx: number) => (
                     <div
                       key={idx}
-                      className="p-5 rounded-xl bg-white border border-gray-200/80 flex items-start gap-4 shadow-xs"
+                      className="p-5 rounded-2xl bg-white border border-neutral-200/80 flex items-start gap-4 shadow-xs"
                     >
                       <span
                         style={{
-                          backgroundColor: `${accentColor}15`,
-                          color: accentColor,
+                          backgroundColor: accentColor,
                         }}
-                        className="inline-flex shrink-0 items-center justify-center w-10 h-10 rounded-xl font-black text-sm"
+                        className="inline-flex shrink-0 items-center justify-center w-9 h-9 rounded-full text-white font-bold text-xs tabular-nums"
                       >
                         {st.stepNumber || `0${idx + 1}`}
                       </span>
                       <div className="flex-1">
                         <div className="flex items-center justify-between gap-2 mb-1">
-                          <h3 className="text-sm sm:text-base font-bold text-gray-900">{st.title}</h3>
+                          <h3 className="text-sm sm:text-base font-bold text-[#1d1c1a]">{st.title}</h3>
                           {st.badge && (
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
                               {st.badge}
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-gray-600 leading-relaxed">{st.description}</p>
+                        <p className="text-xs text-neutral-600 leading-relaxed">{st.description}</p>
                       </div>
                     </div>
                   ))}
@@ -1979,8 +1976,8 @@ export const puckConfig: Config<PuckComponents> = {
           },
         ],
         bgColor: "#ffffff",
-        textColor: "#0f172a",
-        cardBgColor: "#f8fafc",
+        textColor: "#1d1c1a",
+        cardBgColor: "#fcfcfc",
         accentColor: "#00807A",
         padding: "56px 24px",
         customCss: "",
@@ -2031,8 +2028,8 @@ export const puckConfig: Config<PuckComponents> = {
         columns = 3,
         items = [],
         bgColor = "#ffffff",
-        textColor = "#0f172a",
-        cardBgColor = "#f8fafc",
+        textColor = "#1d1c1a",
+        cardBgColor = "#fcfcfc",
         accentColor = "#00807A",
         padding = "56px 24px",
         customCss,
@@ -2174,8 +2171,8 @@ export const puckConfig: Config<PuckComponents> = {
             ctaLink: "/schedule-repair",
           },
         ],
-        bgColor: "#f8fafc",
-        textColor: "#0f172a",
+        bgColor: "#fcfcfc",
+        textColor: "#1d1c1a",
         cardBgColor: "#ffffff",
         accentColor: "#00807A",
         padding: "56px 24px",
@@ -2221,8 +2218,8 @@ export const puckConfig: Config<PuckComponents> = {
         heading,
         subheading,
         items = [],
-        bgColor = "#f8fafc",
-        textColor = "#0f172a",
+        bgColor = "#fcfcfc",
+        textColor = "#1d1c1a",
         cardBgColor = "#ffffff",
         accentColor = "#00807A",
         padding = "56px 24px",
@@ -2267,47 +2264,47 @@ export const puckConfig: Config<PuckComponents> = {
                     style={{ backgroundColor: cardBgColor }}
                     className={`relative p-6 rounded-2xl flex flex-col justify-between transition ${
                       it.popular
-                        ? "border-2 border-[#00807A] shadow-lg scale-[1.02]"
-                        : "border border-gray-200/80 shadow-xs hover:shadow-md"
+                        ? "border-2 border-[#00807A] shadow-md"
+                        : "border border-[#e5e5e3] shadow-xs hover:shadow-md"
                     }`}
                   >
                     {it.badge && (
                       <span
                         style={{
-                          backgroundColor: it.popular ? accentColor : "#e2e8f0",
-                          color: it.popular ? "#ffffff" : "#334155",
+                          backgroundColor: it.popular ? accentColor : "#1d1c1a",
+                          color: "#ffffff",
                         }}
-                        className="absolute -top-3 left-6 px-3 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shadow-2xs"
+                        className="absolute -top-3 left-6 px-3 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider shadow-2xs"
                       >
                         {it.badge}
                       </span>
                     )}
                     <div>
                       {it.device && (
-                        <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
+                        <div className="text-[11px] font-semibold text-neutral-500 uppercase tracking-wider mb-1">
                           {it.device}
                         </div>
                       )}
-                      <h3 className="text-base font-bold text-gray-900 mb-3">{it.service}</h3>
+                      <h3 className="text-base font-bold text-[#1d1c1a] mb-3">{it.service}</h3>
                       <div className="flex items-baseline gap-1 mb-4">
                         <span
                           style={{ color: accentColor }}
-                          className="text-3xl font-black tracking-tight"
+                          className="text-3xl font-bold tracking-tight tabular-nums"
                         >
                           {it.price}
                         </span>
-                        <span className="text-xs text-gray-500 font-medium">starting</span>
+                        <span className="text-xs text-neutral-500 font-medium">starting</span>
                       </div>
-                      <div className="space-y-2 py-3 border-t border-gray-100 text-xs text-gray-600 mb-6">
+                      <div className="space-y-2 py-3 border-t border-neutral-100 text-xs text-neutral-600 mb-6">
                         {it.turnaround && (
                           <div className="flex items-center gap-1.5">
-                            <Clock className="w-3.5 h-3.5 text-gray-400" />
+                            <Clock className="w-3.5 h-3.5 text-neutral-400" />
                             <span>{it.turnaround} average turnaround</span>
                           </div>
                         )}
                         {it.warranty && (
                           <div className="flex items-center gap-1.5">
-                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                            <ShieldCheck className="w-3.5 h-3.5 text-[#00807A]" />
                             <span>{it.warranty} warranty</span>
                           </div>
                         )}
@@ -2316,9 +2313,9 @@ export const puckConfig: Config<PuckComponents> = {
                     <Link
                       href={it.ctaLink || "/schedule-repair"}
                       style={{
-                        backgroundColor: it.popular ? accentColor : "#0f172a",
+                        backgroundColor: it.popular ? accentColor : "#1d1c1a",
                       }}
-                      className="w-full py-2.5 px-4 rounded-xl text-center text-xs font-bold text-white shadow-xs hover:brightness-110 transition active:scale-95 block"
+                      className="w-full py-2.5 px-4 rounded-full text-center text-xs font-semibold text-white shadow-xs hover:brightness-110 transition active:scale-95 block"
                     >
                       {it.ctaText || "Book Repair"}
                     </Link>
@@ -2343,7 +2340,7 @@ export const puckConfig: Config<PuckComponents> = {
         appointmentUrl: "/schedule-repair",
         accentColor: "#00807A",
         bgColor: "#ffffff",
-        textColor: "#0f172a",
+        textColor: "#1d1c1a",
         padding: "32px 24px",
         customCss: "",
       },
@@ -2374,7 +2371,7 @@ export const puckConfig: Config<PuckComponents> = {
         appointmentUrl = "/schedule-repair",
         accentColor = "#00807A",
         bgColor = "#ffffff",
-        textColor = "#0f172a",
+        textColor = "#1d1c1a",
         padding = "32px 24px",
         customCss,
         visibility,
@@ -2401,22 +2398,19 @@ export const puckConfig: Config<PuckComponents> = {
                   <div>
                     {badge && (
                       <span
-                        style={{
-                          backgroundColor: `${accentColor}15`,
-                          color: accentColor,
-                        }}
-                        className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider mb-1.5"
+                        style={{ color: accentColor }}
+                        className="inline-block text-[11px] font-semibold uppercase tracking-wider mb-1"
                       >
                         {badge}
                       </span>
                     )}
-                    <h3 className="text-lg font-bold">{storeName}</h3>
+                    <h3 className="text-lg font-bold text-[#1d1c1a]">{storeName}</h3>
                   </div>
                   <div className="flex items-center gap-2">
                     <a
                       href={`tel:${phone.replace(/\D/g, "")}`}
                       style={{ backgroundColor: accentColor }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-white text-xs font-bold hover:brightness-110 transition"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-white text-xs font-semibold hover:brightness-110 transition"
                     >
                       <Phone className="w-3.5 h-3.5" />
                       <span>Call Store</span>
@@ -2425,11 +2419,11 @@ export const puckConfig: Config<PuckComponents> = {
                       href={gmbUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-semibold transition"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-neutral-100 hover:bg-neutral-200 text-[#1d1c1a] text-xs font-semibold transition"
                     >
-                      <MapPin className="w-3.5 h-3.5 text-gray-600" />
+                      <MapPin className="w-3.5 h-3.5 text-neutral-600" />
                       <span>Directions</span>
-                      <ExternalLink className="w-3 h-3 text-gray-400" />
+                      <ExternalLink className="w-3 h-3 text-neutral-400" />
                     </a>
                   </div>
                 </div>
@@ -2462,8 +2456,8 @@ export const puckConfig: Config<PuckComponents> = {
         redirectUrl: "/schedule-repair",
         accentColor: "#00807A",
         bgColor: "#ffffff",
-        textColor: "#0f172a",
-        cardBgColor: "#1e293b",
+        textColor: "#1d1c1a",
+        cardBgColor: "#1d1c1a",
         padding: "32px 16px",
         customCss: "",
       },
@@ -2500,8 +2494,8 @@ export const puckConfig: Config<PuckComponents> = {
         redirectUrl = "/schedule-repair",
         accentColor = "#00807A",
         bgColor = "#ffffff",
-        textColor = "#0f172a",
-        cardBgColor = "#1e293b",
+        textColor = "#1d1c1a",
+        cardBgColor = "#1d1c1a",
         padding = "32px 16px",
         customCss,
         visibility,
@@ -2527,14 +2521,7 @@ export const puckConfig: Config<PuckComponents> = {
                 {(heading || subheading) && (
                   <div className="text-center max-w-2xl mx-auto mb-8">
                     {badge && (
-                      <span
-                        style={{
-                          backgroundColor: `${accentColor}18`,
-                          color: accentColor,
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-3"
-                      >
-                        <Sparkles className="w-3.5 h-3.5" />
+                      <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full border border-neutral-200 bg-white text-neutral-700 text-xs font-semibold shadow-2xs mb-3">
                         <span>{badge}</span>
                       </span>
                     )}
@@ -2583,26 +2570,19 @@ export const puckConfig: Config<PuckComponents> = {
           >
             {scopedCss && <style dangerouslySetInnerHTML={{ __html: scopedCss }} />}
             {visibilityCss && <style dangerouslySetInnerHTML={{ __html: visibilityCss }} />}
-            <div className="max-w-4xl mx-auto">
+            <div className="max-w-[1265px] mx-auto px-3 sm:px-6">
               <div
                 style={{ backgroundColor: cardBgColor }}
-                className="rounded-3xl border border-white/10 p-6 sm:p-10 shadow-2xl relative overflow-hidden"
+                className="rounded-3xl sm:rounded-[32px] border border-white/10 p-6 sm:p-10 shadow-sm relative overflow-hidden text-[#fcfcfc]"
               >
                 <div className="text-center max-w-2xl mx-auto mb-8">
                   {badge && (
-                    <span
-                      style={{
-                        backgroundColor: `${accentColor}25`,
-                        color: accentColor,
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-3"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>{badge}</span>
+                    <span className="inline-block px-3.5 py-1 rounded-full bg-white/14 border border-white/10 text-[#f5f5f4] text-xs font-medium tracking-wide mb-3">
+                      {badge}
                     </span>
                   )}
                   {heading && (
-                    <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight mb-3">
+                    <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight mb-3 text-balance">
                       {heading}
                     </h2>
                   )}
@@ -2613,7 +2593,7 @@ export const puckConfig: Config<PuckComponents> = {
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-7 max-w-3xl mx-auto">
                   {[
                     { label: "Step 1", title: "Select Device", desc: "iPhone, Samsung, Mac, iPad" },
                     { label: "Step 2", title: "Choose Branch", desc: "52nd St or Lancaster Ave" },
@@ -2621,13 +2601,13 @@ export const puckConfig: Config<PuckComponents> = {
                   ].map((s: any, idx: number) => (
                     <div
                       key={idx}
-                      className="p-4 rounded-xl bg-white/5 border border-white/10 text-center"
+                      className="p-4 rounded-2xl bg-white/5 border border-white/10 text-center"
                     >
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-teal-400 block mb-1">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-300 block mb-1">
                         {s.label}
                       </span>
                       <h4 className="text-sm font-bold text-white mb-0.5">{s.title}</h4>
-                      <p className="text-xs text-gray-400">{s.desc}</p>
+                      <p className="text-xs text-neutral-400">{s.desc}</p>
                     </div>
                   ))}
                 </div>
@@ -2636,7 +2616,7 @@ export const puckConfig: Config<PuckComponents> = {
                   <Link
                     href={redirectUrl || "/schedule-repair"}
                     style={{ backgroundColor: accentColor }}
-                    className="w-full sm:w-auto px-8 py-3.5 rounded-xl text-white font-bold text-sm shadow-lg hover:brightness-110 transition flex items-center justify-center gap-2"
+                    className="w-full sm:w-auto px-8 py-3.5 rounded-full text-white font-semibold text-sm shadow-sm hover:brightness-110 transition flex items-center justify-center gap-2"
                   >
                     <Calendar className="w-4 h-4" />
                     <span>{buttonText}</span>
@@ -2644,9 +2624,9 @@ export const puckConfig: Config<PuckComponents> = {
                   </Link>
                   <a
                     href="tel:2155982090"
-                    className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm transition flex items-center justify-center gap-2 border border-white/15"
+                    className="w-full sm:w-auto px-6 py-3.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-semibold text-sm transition flex items-center justify-center gap-2 border border-white/15"
                   >
-                    <Phone className="w-4 h-4 text-teal-400" />
+                    <Phone className="w-4 h-4 text-neutral-200" />
                     <span>Call (215) 598-2090</span>
                   </a>
                 </div>
@@ -2701,8 +2681,8 @@ export const puckConfig: Config<PuckComponents> = {
         ],
         cardBgColor: "#ffffff",
         accentColor: "#00807A",
-        bgColor: "#f8fafc",
-        textColor: "#0f172a",
+        bgColor: "#fcfcfc",
+        textColor: "#1d1c1a",
         padding: "56px 24px",
         customCss: "",
       },
@@ -2746,8 +2726,8 @@ export const puckConfig: Config<PuckComponents> = {
         items = [],
         cardBgColor = "#ffffff",
         accentColor = "#00807A",
-        bgColor = "#f8fafc",
-        textColor = "#0f172a",
+        bgColor = "#fcfcfc",
+        textColor = "#1d1c1a",
         padding = "56px 24px",
         customCss,
         visibility,
@@ -2905,8 +2885,8 @@ export const puckConfig: Config<PuckComponents> = {
         ],
         accentColor: "#00807A",
         bgColor: "#ffffff",
-        textColor: "#0f172a",
-        cardBgColor: "#f8fafc",
+        textColor: "#1d1c1a",
+        cardBgColor: "#fcfcfc",
         padding: "56px 24px",
         customCss: "",
       },
@@ -2945,8 +2925,8 @@ export const puckConfig: Config<PuckComponents> = {
         items = [],
         accentColor = "#00807A",
         bgColor = "#ffffff",
-        textColor = "#0f172a",
-        cardBgColor = "#f8fafc",
+        textColor = "#1d1c1a",
+        cardBgColor = "#fcfcfc",
         padding = "56px 24px",
         customCss,
         visibility,
@@ -3101,8 +3081,8 @@ export const puckConfig: Config<PuckComponents> = {
         ],
         accentColor: "#00807A",
         bgColor: "#ffffff",
-        textColor: "#0f172a",
-        cardBgColor: "#f8fafc",
+        textColor: "#1d1c1a",
+        cardBgColor: "#fcfcfc",
         padding: "56px 24px",
         customCss: "",
       },
@@ -3135,8 +3115,8 @@ export const puckConfig: Config<PuckComponents> = {
         items = [],
         accentColor = "#00807A",
         bgColor = "#ffffff",
-        textColor = "#0f172a",
-        cardBgColor = "#f8fafc",
+        textColor = "#1d1c1a",
+        cardBgColor = "#fcfcfc",
         padding = "56px 24px",
         customCss,
         visibility,
@@ -3182,19 +3162,16 @@ export const puckConfig: Config<PuckComponents> = {
                   >
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-1.5">
+                        <div className="flex items-center gap-2.5 flex-wrap mb-1.5">
                           {it.badge && (
                             <span
-                              style={{
-                                backgroundColor: `${accentColor}15`,
-                                color: accentColor,
-                              }}
-                              className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider"
+                              style={{ color: accentColor }}
+                              className="text-[11px] font-semibold uppercase tracking-wider"
                             >
                               {it.badge}
                             </span>
                           )}
-                          <h4 className="text-sm sm:text-base font-bold text-gray-900">
+                          <h4 className="text-sm sm:text-base font-bold text-[#1d1c1a]">
                             {it.title}
                           </h4>
                         </div>
@@ -3255,7 +3232,7 @@ export const puckConfig: Config<PuckComponents> = {
           },
         ],
         accentColor: "#00807A",
-        bgColor: "#0f172a",
+        bgColor: "#1d1c1a",
         textColor: "#ffffff",
         cardBgColor: "rgba(255, 255, 255, 0.05)",
         padding: "60px 24px",
@@ -3291,7 +3268,7 @@ export const puckConfig: Config<PuckComponents> = {
         subheading,
         items = [],
         accentColor = "#00807A",
-        bgColor = "#0f172a",
+        bgColor = "#1d1c1a",
         textColor = "#ffffff",
         cardBgColor = "rgba(255, 255, 255, 0.05)",
         padding = "60px 24px",
@@ -3419,8 +3396,8 @@ export const puckConfig: Config<PuckComponents> = {
           },
         ],
         accentColor: "#00807A",
-        bgColor: "#f8fafc",
-        textColor: "#0f172a",
+        bgColor: "#fcfcfc",
+        textColor: "#1d1c1a",
         padding: "48px 24px",
         customCss: "",
       },
@@ -3452,8 +3429,8 @@ export const puckConfig: Config<PuckComponents> = {
         subheading,
         items = [],
         accentColor = "#00807A",
-        bgColor = "#f8fafc",
-        textColor = "#0f172a",
+        bgColor = "#fcfcfc",
+        textColor = "#1d1c1a",
         padding = "48px 24px",
         customCss,
         visibility,
@@ -3656,7 +3633,7 @@ export const puckConfig: Config<PuckComponents> = {
         gap: 16,
         paddingY: 40,
         paddingX: 24,
-        backgroundColor: "#f8fafc",
+        backgroundColor: "#fcfcfc",
         customCss: "",
         children: [],
       },
@@ -3861,7 +3838,7 @@ export const puckConfig: Config<PuckComponents> = {
         backgroundColor: "transparent",
         borderWidth: 0,
         borderStyle: "none",
-        borderColor: "#e2e8f0",
+        borderColor: "#e5e5e3",
         borderRadius: "0px",
         boxShadow: "none",
         opacity: 1,
@@ -4132,7 +4109,7 @@ export const puckConfig: Config<PuckComponents> = {
         backgroundColor: "transparent",
         borderWidth: 0,
         borderStyle: "none",
-        borderColor: "#e2e8f0",
+        borderColor: "#e5e5e3",
         borderRadius: "0px",
         boxShadow: "none",
         opacity: 1,
@@ -4460,7 +4437,7 @@ export const puckConfig: Config<PuckComponents> = {
         text: "Section Heading",
         link: "",
         align: "left",
-        color: "#0f172a",
+        color: "#1d1c1a",
         fontSize: "",
         fontWeight: "700",
         marginBottom: "12px",
@@ -4555,7 +4532,7 @@ export const puckConfig: Config<PuckComponents> = {
             <Tag
               className={`${defaultSizeClass} tracking-tight leading-tight`}
               style={{
-                color: color || "#0f172a",
+                color: color || "#1d1c1a",
                 fontSize: normalizeCssUnit(fontSize),
                 fontWeight: fontWeight || "700",
               }}
@@ -4707,7 +4684,7 @@ export const puckConfig: Config<PuckComponents> = {
               }
             : variant === "dark"
             ? {
-                backgroundColor: "#0f172a",
+                backgroundColor: "#1d1c1a",
                 color: textColor || "#ffffff",
                 borderRadius: borderRadius || "8px",
               }
@@ -4798,7 +4775,7 @@ export const puckConfig: Config<PuckComponents> = {
       defaultProps: {
         mode: "divider",
         height: 24,
-        lineColor: "#e2e8f0",
+        lineColor: "#e5e5e3",
       },
       fields: {
         mode: {
@@ -4818,7 +4795,7 @@ export const puckConfig: Config<PuckComponents> = {
           className="w-full"
         >
           {mode === "divider" && (
-            <hr style={{ borderColor: lineColor || "#e2e8f0" }} className="border-t" />
+            <hr style={{ borderColor: lineColor || "#e5e5e3" }} className="border-t" />
           )}
         </div>
       ),
