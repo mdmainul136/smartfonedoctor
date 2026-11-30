@@ -10,9 +10,9 @@ const LOCATIONS = [
     neighborhood: "West Philadelphia, PA",
     phone: "+1 (215) 598-2090",
     hours: "Mon–Sat: 10:00 AM – 7:00 PM | Sun: Closed",
-    google_maps_url: "https://share.google/gTlyWLewR88ToAdJQ",
+    google_maps_url: "https://maps.google.com/?cid=1224574144326701657",
     google_rating: new Prisma.Decimal(4.9),
-    total_reviews: new Prisma.Decimal(1520),
+    total_reviews: new Prisma.Decimal(60),
     is_active: true,
   },
   {
@@ -23,8 +23,8 @@ const LOCATIONS = [
     phone: "+1 (215) 598-2090",
     hours: "Mon–Sat: 10:00 AM – 7:00 PM | Sun: Closed",
     google_maps_url: "https://maps.google.com/?q=4016+Lancaster+Ave,+Philadelphia,+PA+19104",
-    google_rating: new Prisma.Decimal(4.8),
-    total_reviews: new Prisma.Decimal(430),
+    google_rating: new Prisma.Decimal(5.0),
+    total_reviews: new Prisma.Decimal(13),
     is_active: true,
   },
   {
@@ -35,8 +35,8 @@ const LOCATIONS = [
     phone: "+1 (215) 598-2090",
     hours: "Mon–Sat: 10:00 AM – 7:00 PM | Sun: Closed",
     google_maps_url: "https://maps.google.com/?q=4060+Lancaster+Ave,+Philadelphia,+PA+19104",
-    google_rating: new Prisma.Decimal(4.9),
-    total_reviews: new Prisma.Decimal(310),
+    google_rating: new Prisma.Decimal(4.3),
+    total_reviews: new Prisma.Decimal(35),
     is_active: true,
   },
 ];

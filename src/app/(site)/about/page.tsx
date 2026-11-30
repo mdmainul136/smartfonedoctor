@@ -22,7 +22,11 @@ import AboutMap, { StorePoint } from "@/components/about/AboutMap";
 import CMSSectionRenderer from "@/components/site/CMSSectionRenderer";
 import { getStoreBranchesAction } from "@/actions/settings";
 import { getCmsPage } from "@/actions/cmsPages";
-import { getLiveStoreMetricsById, STORE_GOOGLE_BASELINES } from "@/lib/locationStores";
+import {
+  getLiveStoreMetricsById,
+  STORE_GOOGLE_BASELINES,
+  summarizeStoreMetrics,
+} from "@/lib/locationStores";
 import { brandTitle } from "@/lib/seoTitle";
 import { JsonLd, buildBreadcrumbSchema } from "@/lib/schema";
 
@@ -108,6 +112,7 @@ export default async function AboutPage() {
     getLiveStoreMetricsById(),
   ]);
 
+  const { totalReviews, avgRating } = summarizeStoreMetrics(liveMetrics);
   const branches = branchesRes?.success && branchesRes.data ? branchesRes.data : [];
 
   const mappedStores: StorePoint[] | undefined =
@@ -343,10 +348,10 @@ export default async function AboutPage() {
                 <Star className="w-5 h-5 fill-amber-400" />
               </div>
               <div className="text-2xl sm:text-3xl font-black text-neutral-900 tracking-tight">
-                4.9 ★
+                {avgRating} ★
               </div>
               <p className="text-xs text-neutral-500 font-medium mt-1">
-                1,500+ Local Reviews
+                {totalReviews.toLocaleString()} Google Reviews
               </p>
             </div>
 

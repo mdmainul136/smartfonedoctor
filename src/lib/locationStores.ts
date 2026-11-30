@@ -138,6 +138,20 @@ export async function getLiveStoreMetricsById(): Promise<Record<number, StoreGoo
   return result;
 }
 
+export function summarizeStoreMetrics(
+  metricsById: Record<number, StoreGoogleMetrics>
+): { totalReviews: number; avgRating: string } {
+  const entries = Object.values(metricsById);
+  const totalReviews = entries.reduce((sum, m) => sum + (m.reviewsCount || 0), 0);
+  const weightedSum = entries.reduce(
+    (sum, m) => sum + (m.rating || 0) * Math.max(1, m.reviewsCount || 0),
+    0
+  );
+  const weightDenom = entries.reduce((sum, m) => sum + Math.max(1, m.reviewsCount || 0), 0);
+  const avg = weightDenom > 0 ? weightedSum / weightDenom : 4.7;
+  return { totalReviews, avgRating: avg.toFixed(1) };
+}
+
 export async function getLocationStores() {
   const [res, liveMetrics] = await Promise.all([
     getStoreBranchesAction(),

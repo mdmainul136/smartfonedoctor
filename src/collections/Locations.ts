@@ -62,7 +62,7 @@ export const Locations: CollectionConfig = {
       name: 'totalReviews',
       type: 'number',
       label: 'Total Google Reviews',
-      defaultValue: 1520,
+      defaultValue: 60,
     },
     {
       name: 'isActive',

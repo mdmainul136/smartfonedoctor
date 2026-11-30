@@ -529,8 +529,8 @@ export default function LocalSEOPage() {
             {[
               {
                 name: "SmartFoneDoctor (Your Store)",
-                sub: "Flagship West Philly · 500+ reviews",
-                rating: "4.9",
+                sub: `${storeShortName} · ${data.reviews.toLocaleString()} Google reviews`,
+                rating: Number(data.rating).toFixed(1),
               },
               {
                 name: "iPhone Repair Philly - University City",

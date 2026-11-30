@@ -640,6 +640,7 @@ export async function updateGmbProfileAction(input: UpdateGmbProfileInput): Prom
     revalidatePath("/locations/i/book-repair");
     revalidatePath("/about");
     revalidatePath("/review");
+    revalidatePath("/repairs");
     return { success: true };
   } catch (err: unknown) {
     console.error("Failed to update GMB profile:", err);

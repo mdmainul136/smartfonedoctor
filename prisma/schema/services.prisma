@@ -26,7 +26,7 @@ model locations {
   hours                         String?                         @default("Mon–Sat: 10:00 AM – 7:00 PM | Sun: Closed") @db.VarChar
   google_maps_url               String?                         @db.VarChar
   google_rating                 Decimal?                        @default(4.9) @db.Decimal
-  total_reviews                 Decimal?                        @default(1520) @db.Decimal
+  total_reviews                 Decimal?                        @default(60) @db.Decimal
   is_active                     Boolean?                        @default(true)
   updated_at                    DateTime                        @default(now()) @db.Timestamptz(3)
   created_at                    DateTime                        @default(now()) @db.Timestamptz(3)

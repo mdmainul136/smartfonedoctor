@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import Footer from "@/components/layout/Footer";
 import { STORES, StoreLocation } from "@/lib/stores";
-import { getLiveStoreMetricsById } from "@/lib/locationStores";
+import { getLiveStoreMetricsById, summarizeStoreMetrics } from "@/lib/locationStores";
 import {
   JsonLd,
   buildBreadcrumbSchema,
@@ -102,6 +102,7 @@ export default async function ReviewHubPage() {
     getPublicFeaturedReviewsAction(),
     getLiveStoreMetricsById(),
   ]);
+  const { totalReviews, avgRating } = summarizeStoreMetrics(liveMetrics);
   const stores: StoreLocation[] = (branchesRes.success && branchesRes.data && branchesRes.data.length > 0)
     ? branchesRes.data.map((b, idx) => ({
         id: typeof b.id === "number" ? b.id : idx + 1,
@@ -166,7 +167,7 @@ export default async function ReviewHubPage() {
             </h1>
 
             <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed font-light">
-              Over 420+ verified 5-star reviews across our 3 Philadelphia store
+              {totalReviews.toLocaleString()} verified Google reviews across our 3 Philadelphia store
               locations. Select your branch below to share your experience, leave
               a Google review, or book your next bench service.
             </p>
@@ -182,9 +183,9 @@ export default async function ReviewHubPage() {
                     />
                   ))}
                 </div>
-                <span className="font-bold text-sm text-white">4.9 / 5.0</span>
+                <span className="font-bold text-sm text-white">{avgRating} / 5.0</span>
                 <span className="text-xs text-neutral-300">
-                  (420+ Local Reviews)
+                  ({totalReviews.toLocaleString()} Google Reviews)
                 </span>
               </div>
 

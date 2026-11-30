@@ -30,6 +30,7 @@ import { getCmsPage } from "@/actions/cmsPages";
 import { getTaxonomyAction } from "@/actions/taxonomy";
 import { getBlogPostsAction } from "@/actions/blog";
 import { getStoreBranchesAction } from "@/actions/settings";
+import { getLiveStoreMetricsById, summarizeStoreMetrics } from "@/lib/locationStores";
 import type { DeviceModelTaxonomy, ServiceIssueTaxonomy } from "@/lib/taxonomy";
 import { withCmsMetadata } from "@/lib/cmsMetadata";
 
@@ -93,11 +94,13 @@ const CATEGORIES = [
 
 export default async function RepairsHubPage() {
   const cmsPage = await getCmsPage("repairs");
-  const [issuesRes, blogsRes, branchesRes] = await Promise.all([
+  const [issuesRes, blogsRes, branchesRes, liveMetrics] = await Promise.all([
     getTaxonomyAction<ServiceIssueTaxonomy>("issues"),
     getBlogPostsAction(),
     getStoreBranchesAction(),
+    getLiveStoreMetricsById(),
   ]);
+  const { totalReviews, avgRating } = summarizeStoreMetrics(liveMetrics);
 
   const activeStores =
     branchesRes.success && branchesRes.data && branchesRes.data.length > 0
@@ -178,7 +181,7 @@ export default async function RepairsHubPage() {
               <ShieldCheck className="w-4 h-4 text-sfd-teal" /> 90-Day Comprehensive Warranty
             </span>
             <span className="flex items-center gap-1.5">
-              <Star className="w-4 h-4 fill-amber-400 text-amber-400" /> 4.9/5 Rating (400+ Reviews)
+              <Star className="w-4 h-4 fill-amber-400 text-amber-400" /> {avgRating}/5 Rating ({totalReviews.toLocaleString()} Google Reviews)
             </span>
           </div>
         </div>

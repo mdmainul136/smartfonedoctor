@@ -682,6 +682,7 @@ export async function triggerApiPullAction(connectorId: string): Promise<{
           revalidatePath("/locations/i/book-repair");
           revalidatePath("/about");
           revalidatePath("/review");
+          revalidatePath("/repairs");
           revalidatePath("/admin/local-seo");
           successMsg = `Pulled ${locationsMatched} Philadelphia location(s) & ${newReviewsAdded} new review(s) from Google Places API.`;
         } else {
