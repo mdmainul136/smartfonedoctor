@@ -3,8 +3,15 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useStoreContext } from "@/lib/storeContext";
-import { useQrTracking, TrackingChannelId } from "@/lib/qrTracking";
-import type { TrackedLink } from "@/lib/qrTracking";
+import {
+  useQrTracking,
+  TrackingChannelId,
+  buildTrackedLinkPath,
+  buildTrackedLinkUrl,
+  formatRelativeEventTime,
+  type TrackedLink,
+  type CouponCode,
+} from "@/lib/qrTracking";
 import {
   getReviewsHubAction,
   replyToReviewAction,
@@ -36,6 +43,8 @@ import {
   Trash2,
   Plus,
   RefreshCw,
+  Pencil,
+  RotateCcw,
 } from "lucide-react";
 
 type Platform = ReviewPlatform;
@@ -111,7 +120,22 @@ function Stars({
 export default function ReviewsPage() {
   const { stores, selectedStoreId, selectedStore, isAllStores } =
     useStoreContext();
-  const { byStore, events, coupons, links, recordQrScan, recordChannelClick, addCoupon, deactivateCoupon, addLink } = useQrTracking();
+  const {
+    byStore,
+    events,
+    coupons,
+    links,
+    recordQrScan,
+    recordChannelClick,
+    addCoupon,
+    updateCoupon,
+    deleteCoupon,
+    addLink,
+    updateLink,
+    deleteLink,
+    updateChannel,
+    resetDemoStats,
+  } = useQrTracking();
 
   const storeShortName = isAllStores
     ? "All 3 Philly stores"
@@ -161,17 +185,36 @@ export default function ReviewsPage() {
     };
   }, []);
 
-  // ── QR Tab: Coupon form state ──────────────────────────────────────────────
+  // ── QR Tab: Coupon form & edit state ───────────────────────────────────────
   const [showCouponForm, setShowCouponForm] = useState(false);
   const [newCouponCode, setNewCouponCode] = useState("");
   const [newCouponDiscount, setNewCouponDiscount] = useState("$5 Off");
   const [newCouponChannel, setNewCouponChannel] = useState<TrackingChannelId | "all">("all");
   const [newCouponExpiry, setNewCouponExpiry] = useState("");
 
-  // ── QR Tab: Link form state ───────────────────────────────────────────────
+  const [editingCouponId, setEditingCouponId] = useState<string | null>(null);
+  const [editCouponCode, setEditCouponCode] = useState("");
+  const [editCouponDiscount, setEditCouponDiscount] = useState("$5 Off");
+  const [editCouponChannel, setEditCouponChannel] = useState<TrackingChannelId | "all">("all");
+  const [editCouponExpiry, setEditCouponExpiry] = useState("");
+
+  // ── QR Tab: Link form & edit state ────────────────────────────────────────
   const [showLinkForm, setShowLinkForm] = useState(false);
   const [newLinkLabel, setNewLinkLabel] = useState("");
+  const [newLinkSlug, setNewLinkSlug] = useState("");
   const [newLinkSource, setNewLinkSource] = useState<TrackedLink["source"]>("Counter QR");
+
+  const [editingLinkId, setEditingLinkId] = useState<string | null>(null);
+  const [editLinkLabel, setEditLinkLabel] = useState("");
+  const [editLinkSlug, setEditLinkSlug] = useState("");
+  const [editLinkSource, setEditLinkSource] = useState<TrackedLink["source"]>("Counter QR");
+  const [editLinkStoreId, setEditLinkStoreId] = useState<number>(1);
+
+  // ── QR Tab: Channel destination URL & handle editor state ──────────────────
+  const [editingChannelId, setEditingChannelId] = useState<TrackingChannelId | null>(null);
+  const [editChannelHandle, setEditChannelHandle] = useState("");
+  const [editChannelUrl, setEditChannelUrl] = useState("");
+  const [confirmResetStats, setConfirmResetStats] = useState(false);
 
   const handleAddCoupon = () => {
     if (!newCouponCode.trim()) return;
@@ -190,14 +233,81 @@ export default function ReviewsPage() {
     setNoticeBanner("Coupon code created and activated.");
   };
 
+  const openEditCoupon = (c: CouponCode) => {
+    setEditingCouponId(c.id);
+    setEditCouponCode(c.code);
+    setEditCouponDiscount(c.discount);
+    setEditCouponChannel(c.channelId);
+    setEditCouponExpiry(c.expiresAt || "");
+  };
+
+  const handleSaveEditCoupon = () => {
+    if (!editingCouponId || !editCouponCode.trim()) return;
+    updateCoupon(editingCouponId, {
+      code: editCouponCode.trim().toUpperCase(),
+      discount: editCouponDiscount,
+      channelId: editCouponChannel,
+      expiresAt: editCouponExpiry || null,
+    });
+    setEditingCouponId(null);
+    setNoticeBanner("Promo code updated.");
+  };
+
   const handleAddLink = () => {
     if (!newLinkLabel.trim()) return;
     const storeId = isAllStores ? 1 : selectedStoreId;
-    const slug = `phl-0${storeId}`;
+    const slug = newLinkSlug.trim().replace(/^\/+/, "") || `phl-0${storeId}`;
     addLink({ label: newLinkLabel.trim(), slug, source: newLinkSource, storeId });
     setNewLinkLabel("");
+    setNewLinkSlug("");
     setShowLinkForm(false);
-    setNoticeBanner("Tracked link added.");
+    setNoticeBanner("Tracked link added with unique source tracking URL.");
+  };
+
+  const openEditLink = (l: TrackedLink) => {
+    setEditingLinkId(l.id);
+    setEditLinkLabel(l.label);
+    setEditLinkSlug(l.slug);
+    setEditLinkSource(l.source);
+    setEditLinkStoreId(l.storeId);
+  };
+
+  const handleSaveEditLink = () => {
+    if (!editingLinkId || !editLinkLabel.trim()) return;
+    updateLink(editingLinkId, {
+      label: editLinkLabel.trim(),
+      slug: editLinkSlug.trim().replace(/^\/+/, "") || `phl-0${editLinkStoreId}`,
+      source: editLinkSource,
+      storeId: editLinkStoreId,
+    });
+    setEditingLinkId(null);
+    setNoticeBanner("Tracked link updated.");
+  };
+
+  const openEditChannel = (ch: {
+    id: TrackingChannelId;
+    handleOrTarget: string;
+    destinationUrl: string;
+  }) => {
+    setEditingChannelId(ch.id);
+    setEditChannelHandle(ch.handleOrTarget);
+    setEditChannelUrl(ch.destinationUrl);
+  };
+
+  const handleSaveEditChannel = () => {
+    if (!editingChannelId || !editChannelUrl.trim()) return;
+    updateChannel({
+      storeId: isAllStores ? "all" : selectedStoreId,
+      channelId: editingChannelId,
+      handleOrTarget: editChannelHandle.trim(),
+      destinationUrl: editChannelUrl.trim(),
+    });
+    setEditingChannelId(null);
+    setNoticeBanner(
+      `Updated destination URL for ${editingChannelId.toUpperCase()} (${
+        isAllStores ? "all 3 branches" : selectedStore.address
+      }) — live on customer standee now.`
+    );
   };
 
   const storeAddressFor = (storeId: number) =>
@@ -256,7 +366,9 @@ export default function ReviewsPage() {
     let shieldIntercepts = 0;
 
     const aggregatedChannels = channelOrder.map((cid) => {
-      const base = byStore[1].channels[cid];
+      const base =
+        (isAllStores ? byStore[1] : byStore[selectedStoreId] ?? byStore[1])?.channels[cid] ??
+        byStore[1].channels[cid];
       let clicks = 0;
       let verifiedConversions = 0;
       targetIds.forEach((sid) => {
@@ -1098,7 +1210,7 @@ export default function ReviewsPage() {
 
                       <a
                         href={`sms:${item.phone.replace(/[^+\d]/g, "")}?&body=${encodeURIComponent(
-                          `Hi ${item.customer.split(" ")[0]}, thank you for choosing SmartFoneDoctor (${branchAddr}) for your repair! Please share a quick review: https://smartfonedoctor.com/review/phl-0${item.storeId}`
+                          `Hi ${item.customer.split(" ")[0]}, thank you for choosing SmartFoneDoctor (${branchAddr}) for your repair! Please share a quick review: https://smartfonedoctor.com/review/phl-0${item.storeId}?src=sms`
                         )}`}
                         className="h-[28px] px-2.5 rounded-[5px] border border-[#d1d5db] bg-white hover:bg-[#f9f9f9] text-[12px] font-medium text-[#111111] inline-flex items-center gap-1"
                       >
@@ -1207,8 +1319,12 @@ export default function ReviewsPage() {
               <button
                 type="button"
                 onClick={() => {
+                  const origin =
+                    typeof window !== "undefined" && window.location.origin
+                      ? window.location.origin
+                      : "https://smartfonedoctor.com";
                   navigator.clipboard?.writeText(
-                    `http://localhost:3000/review/phl-0${selectedStore.id}`
+                    `${origin}/review/phl-0${selectedStore.id}?src=counter`
                   );
                   setNoticeBanner(
                     `Copied tracked QR link for ${selectedStore.address}.`
@@ -1296,7 +1412,7 @@ export default function ReviewsPage() {
               {/* Inline Link Creation Form */}
               {showLinkForm && (
                 <div className="p-4 bg-[#f9fafb] border-b border-[#e5e7eb] flex flex-col gap-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div>
                       <label className="block text-[11px] font-medium text-[#5f6368] mb-1">
                         Link Label
@@ -1307,6 +1423,18 @@ export default function ReviewsPage() {
                         onChange={(e) => setNewLinkLabel(e.target.value)}
                         placeholder="e.g. Counter Standee – 33 S 52nd St"
                         className="w-full h-[32px] px-2.5 rounded-[5px] border border-[#d1d5db] text-[12px] bg-white focus:outline-none focus:border-[#111111]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-[#5f6368] mb-1">
+                        Branch Slug
+                      </label>
+                      <input
+                        type="text"
+                        value={newLinkSlug}
+                        onChange={(e) => setNewLinkSlug(e.target.value)}
+                        placeholder={`phl-0${isAllStores ? 1 : selectedStoreId}`}
+                        className="w-full h-[32px] px-2.5 rounded-[5px] border border-[#d1d5db] text-[12px] font-mono bg-white focus:outline-none focus:border-[#111111]"
                       />
                     </div>
                     <div>
@@ -1332,14 +1460,14 @@ export default function ReviewsPage() {
                     <button
                       type="button"
                       onClick={() => setShowLinkForm(false)}
-                      className="h-[28px] px-2.5 rounded-[5px] border border-[#d1d5db] text-[12px] text-[#5f6368] hover:bg-white"
+                      className="h-[28px] px-2.5 rounded-[5px] border border-[#d1d5db] text-[12px] text-[#5f6368] hover:bg-white cursor-pointer"
                     >
                       Cancel
                     </button>
                     <button
                       type="button"
                       onClick={handleAddLink}
-                      className="h-[28px] px-3 rounded-[5px] bg-[#111111] text-white text-[12px] font-medium hover:bg-[#222222]"
+                      className="h-[28px] px-3 rounded-[5px] bg-[#111111] text-white text-[12px] font-medium hover:bg-[#222222] cursor-pointer"
                     >
                       Save Tracked Link
                     </button>
@@ -1404,10 +1532,103 @@ export default function ReviewsPage() {
                     link.scans > 0
                       ? Math.round((link.verified / link.scans) * 100)
                       : 0;
+                  const trackedPath = buildTrackedLinkPath(link);
+                  const isEditing = editingLinkId === link.id;
+
+                  if (isEditing) {
+                    return (
+                      <div
+                        key={link.id}
+                        className="p-3.5 bg-[#f9fafb] flex flex-col gap-2.5"
+                      >
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-[10.5px] font-medium text-[#5f6368] mb-1">
+                              Link Label
+                            </label>
+                            <input
+                              type="text"
+                              value={editLinkLabel}
+                              onChange={(e) => setEditLinkLabel(e.target.value)}
+                              className="w-full h-[30px] px-2.5 rounded-[5px] border border-[#d1d5db] text-[12px] bg-white focus:outline-none focus:border-[#111111]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10.5px] font-medium text-[#5f6368] mb-1">
+                              Branch Slug (phl-01, phl-02, phl-03)
+                            </label>
+                            <input
+                              type="text"
+                              value={editLinkSlug}
+                              onChange={(e) => setEditLinkSlug(e.target.value)}
+                              className="w-full h-[30px] px-2.5 rounded-[5px] border border-[#d1d5db] text-[12px] font-mono bg-white focus:outline-none focus:border-[#111111]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10.5px] font-medium text-[#5f6368] mb-1">
+                              Source Placement
+                            </label>
+                            <select
+                              value={editLinkSource}
+                              onChange={(e) =>
+                                setEditLinkSource(e.target.value as TrackedLink["source"])
+                              }
+                              className="w-full h-[30px] px-2 rounded-[5px] border border-[#d1d5db] text-[12px] bg-white focus:outline-none focus:border-[#111111] cursor-pointer"
+                            >
+                              <option value="Counter QR">Counter Standee (QR)</option>
+                              <option value="SMS">SMS Invite</option>
+                              <option value="IG Bio">Instagram Bio</option>
+                              <option value="TikTok Bio">TikTok Bio</option>
+                              <option value="Receipt QR">Receipt Footer (QR)</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-[10.5px] font-medium text-[#5f6368] mb-1">
+                              Branch
+                            </label>
+                            <select
+                              value={editLinkStoreId}
+                              onChange={(e) => {
+                                const sid = Number(e.target.value);
+                                setEditLinkStoreId(sid);
+                                if (/^phl-0[1-3]$/.test(editLinkSlug)) {
+                                  setEditLinkSlug(`phl-0${sid}`);
+                                }
+                              }}
+                              className="w-full h-[30px] px-2 rounded-[5px] border border-[#d1d5db] text-[12px] bg-white focus:outline-none focus:border-[#111111] cursor-pointer"
+                            >
+                              {stores.map((st) => (
+                                <option key={st.id} value={st.id}>
+                                  {st.address}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingLinkId(null)}
+                            className="h-[26px] px-2.5 rounded-[5px] border border-[#d1d5db] bg-white text-[11px] text-[#5f6368] hover:text-[#111111] cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleSaveEditLink}
+                            className="h-[26px] px-3 rounded-[5px] bg-[#111111] text-white text-[11px] font-medium hover:bg-[#222222] cursor-pointer"
+                          >
+                            Save Link
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  }
+
                   return (
                     <div
                       key={link.id}
-                      className="p-3.5 flex items-center justify-between gap-3 hover:bg-[#fafafa] transition-colors"
+                      className="p-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 hover:bg-[#fafafa] transition-colors"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
@@ -1418,25 +1639,56 @@ export default function ReviewsPage() {
                             {link.source}
                           </span>
                         </div>
-                        <span className="text-[11px] font-mono text-[#5f6368]">
-                          /review/{link.slug}
+                        <span className="text-[11px] font-mono text-[#5f6368] block truncate">
+                          {trackedPath}
                         </span>
                       </div>
-                      <div className="flex items-center gap-3 shrink-0 text-right">
-                        <div className="text-[12px]">
+                      <div className="flex items-center gap-2 shrink-0 text-right">
+                        <div className="text-[12px] mr-1">
                           <span className="font-semibold text-[#111111] tabular-nums">
                             {link.scans}
                           </span>{" "}
                           <span className="text-[#5f6368]">scans</span>
-                          <span className="text-[#d1d5db] mx-1.5">·</span>
+                          <span className="text-[#d1d5db] mx-1">·</span>
                           <span className="font-semibold text-[#15803d] tabular-nums">
                             {link.verified}
                           </span>{" "}
                           <span className="text-[#5f6368]">verified</span>
                         </div>
-                        <span className="w-12 text-[11px] font-medium text-[#5f6368] tabular-nums bg-[#f9fafb] border border-[#e5e7eb] px-1.5 py-0.5 rounded text-center">
+                        <span className="w-10 text-[11px] font-medium text-[#5f6368] tabular-nums bg-[#f9fafb] border border-[#e5e7eb] px-1 py-0.5 rounded text-center">
                           {convRate}%
                         </span>
+                        <button
+                          type="button"
+                          title="Copy tracked URL"
+                          onClick={() => {
+                            const fullUrl = buildTrackedLinkUrl(link);
+                            navigator.clipboard?.writeText(fullUrl);
+                            setNoticeBanner(`Copied tracked link: ${fullUrl}`);
+                          }}
+                          className="h-[26px] w-[26px] rounded-[4px] border border-[#e5e7eb] bg-white hover:bg-[#f3f4f6] text-[#5f6368] hover:text-[#111111] inline-flex items-center justify-center cursor-pointer transition-colors"
+                        >
+                          <Copy className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Edit link"
+                          onClick={() => openEditLink(link)}
+                          className="h-[26px] w-[26px] rounded-[4px] border border-[#e5e7eb] bg-white hover:bg-[#f3f4f6] text-[#5f6368] hover:text-[#111111] inline-flex items-center justify-center cursor-pointer transition-colors"
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Delete link"
+                          onClick={() => {
+                            deleteLink(link.id);
+                            setNoticeBanner(`Deleted tracked link "${link.label}".`);
+                          }}
+                          className="h-[26px] w-[26px] rounded-[4px] border border-[#e5e7eb] bg-white hover:bg-[#ffedea] hover:border-[#fca5a5] text-[#5f6368] hover:text-[#831c1e] inline-flex items-center justify-center cursor-pointer transition-colors"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
                       </div>
                     </div>
                   );
@@ -1559,60 +1811,181 @@ export default function ReviewsPage() {
                   : coupons.filter(
                       (c) => c.storeId === selectedStoreId || c.storeId === "all"
                     )
-                ).map((item) => (
-                  <div
-                    key={item.id}
-                    className="p-3.5 flex items-center justify-between gap-3 hover:bg-[#fafafa] transition-colors"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-semibold text-[13px] text-[#111111] tracking-tight">
-                          {item.code}
-                        </span>
-                        <span className="px-1.5 py-0.2 rounded-[4px] bg-[#dcfae5] text-[#04250e] text-[11px] font-medium">
-                          {item.discount}
+                ).map((item) => {
+                  const todayIso = new Date().toISOString().slice(0, 10);
+                  const isExpired = Boolean(item.expiresAt && item.expiresAt < todayIso);
+                  const isEditing = editingCouponId === item.id;
+
+                  if (isEditing) {
+                    return (
+                      <div
+                        key={item.id}
+                        className="p-3.5 bg-[#f9fafb] flex flex-col gap-2.5"
+                      >
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-[10.5px] font-medium text-[#5f6368] mb-1">
+                              Promo Code
+                            </label>
+                            <input
+                              type="text"
+                              value={editCouponCode}
+                              onChange={(e) => setEditCouponCode(e.target.value)}
+                              className="w-full h-[30px] px-2.5 rounded-[5px] border border-[#d1d5db] text-[12px] font-mono uppercase bg-white focus:outline-none focus:border-[#111111]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10.5px] font-medium text-[#5f6368] mb-1">
+                              Discount Value
+                            </label>
+                            <input
+                              type="text"
+                              value={editCouponDiscount}
+                              onChange={(e) => setEditCouponDiscount(e.target.value)}
+                              placeholder="e.g. $5 Off"
+                              className="w-full h-[30px] px-2.5 rounded-[5px] border border-[#d1d5db] text-[12px] bg-white focus:outline-none focus:border-[#111111]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10.5px] font-medium text-[#5f6368] mb-1">
+                              Target Platform
+                            </label>
+                            <select
+                              value={editCouponChannel}
+                              onChange={(e) =>
+                                setEditCouponChannel(
+                                  e.target.value as TrackingChannelId | "all"
+                                )
+                              }
+                              className="w-full h-[30px] px-2 rounded-[5px] border border-[#d1d5db] text-[12px] bg-white focus:outline-none focus:border-[#111111] cursor-pointer"
+                            >
+                              <option value="all">All Channels</option>
+                              <option value="instagram">Instagram Follow</option>
+                              <option value="tiktok">TikTok Follow</option>
+                              <option value="facebook">Facebook Page</option>
+                              <option value="gmb">Google Business Review</option>
+                              <option value="apple">Apple Maps Tap</option>
+                              <option value="yelp">Yelp Review</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-[10.5px] font-medium text-[#5f6368] mb-1">
+                              Expiration (Optional)
+                            </label>
+                            <input
+                              type="date"
+                              value={editCouponExpiry}
+                              onChange={(e) => setEditCouponExpiry(e.target.value)}
+                              className="w-full h-[30px] px-2 rounded-[5px] border border-[#d1d5db] text-[12px] bg-white focus:outline-none focus:border-[#111111]"
+                            />
+                          </div>
+                        </div>
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingCouponId(null)}
+                            className="h-[26px] px-2.5 rounded-[5px] border border-[#d1d5db] bg-white text-[11px] text-[#5f6368] hover:text-[#111111] cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleSaveEditCoupon}
+                            className="h-[26px] px-3 rounded-[5px] bg-[#111111] text-white text-[11px] font-medium hover:bg-[#222222] cursor-pointer"
+                          >
+                            Save Code
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="p-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 hover:bg-[#fafafa] transition-colors"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-semibold text-[13px] text-[#111111] tracking-tight">
+                            {item.code}
+                          </span>
+                          <span className="px-1.5 py-0.2 rounded-[4px] bg-[#dcfae5] text-[#04250e] text-[11px] font-medium">
+                            {item.discount}
+                          </span>
+                          {isExpired && (
+                            <span className="px-1.5 py-0.2 rounded-[4px] bg-[#ffedea] text-[#831c1e] text-[10px] font-medium">
+                              Expired
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-[#5f6368] mt-0.5 block truncate">
+                          Linked to{" "}
+                          <strong className="font-medium text-[#111111] capitalize">
+                            {item.channelId === "all"
+                              ? "All Platforms"
+                              : item.channelId}
+                          </strong>{" "}
+                          ·{" "}
+                          {item.storeId === "all"
+                            ? "All Philadelphia branches"
+                            : storeAddressFor(item.storeId as number)}
                         </span>
                       </div>
-                      <span className="text-[11px] text-[#5f6368] mt-0.5 block truncate">
-                        Linked to{" "}
-                        <strong className="font-medium text-[#111111] capitalize">
-                          {item.channelId === "all"
-                            ? "All Platforms"
-                            : item.channelId}
-                        </strong>{" "}
-                        ·{" "}
-                        {item.storeId === "all"
-                          ? "All Philadelphia branches"
-                          : storeAddressFor(item.storeId as number)}
-                      </span>
-                    </div>
 
-                    <div className="flex items-center gap-3 shrink-0">
-                      <div className="text-right">
-                        <span className="text-[12px] font-semibold text-[#111111] tabular-nums block">
-                          {item.uses} used
-                        </span>
-                        <span className="text-[11px] text-[#5f6368]">
-                          {item.expiresAt ? `Exp: ${item.expiresAt}` : "No expiry"}
-                        </span>
-                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="text-right mr-1">
+                          <span className="text-[12px] font-semibold text-[#111111] tabular-nums block">
+                            {item.uses} used
+                          </span>
+                          <span className="text-[11px] text-[#5f6368]">
+                            {item.expiresAt ? `Exp: ${item.expiresAt}` : "No expiry"}
+                          </span>
+                        </div>
 
-                      {item.active ? (
                         <button
                           type="button"
-                          onClick={() => deactivateCoupon(item.id)}
-                          className="h-[24px] px-2 rounded-[4px] border border-[#e5e7eb] hover:border-[#fca5a5] hover:bg-[#fff5f5] text-[11px] font-medium text-[#15803d] hover:text-[#991b1b] transition-colors cursor-pointer"
+                          onClick={() => {
+                            updateCoupon(item.id, { active: !item.active });
+                            setNoticeBanner(
+                              item.active
+                                ? `Disabled promo code ${item.code}.`
+                                : `Activated promo code ${item.code}.`
+                            );
+                          }}
+                          className={`h-[26px] px-2 rounded-[4px] border text-[11px] font-medium transition-colors cursor-pointer ${
+                            item.active && !isExpired
+                              ? "border-[#e5e7eb] hover:border-[#fca5a5] hover:bg-[#fff5f5] text-[#15803d] hover:text-[#991b1b]"
+                              : "border-[#e5e7eb] bg-[#f3f4f6] text-[#5f6368] hover:text-[#111111]"
+                          }`}
                         >
-                          Active ✓
+                          {item.active ? "Active ✓" : "Disabled"}
                         </button>
-                      ) : (
-                        <span className="h-[24px] px-2 rounded-[4px] bg-[#f3f4f6] text-[11px] font-medium text-[#5f6368] inline-flex items-center">
-                          Disabled
-                        </span>
-                      )}
+
+                        <button
+                          type="button"
+                          title="Edit promo code"
+                          onClick={() => openEditCoupon(item)}
+                          className="h-[26px] w-[26px] rounded-[4px] border border-[#e5e7eb] bg-white hover:bg-[#f3f4f6] text-[#5f6368] hover:text-[#111111] inline-flex items-center justify-center cursor-pointer transition-colors"
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+
+                        <button
+                          type="button"
+                          title="Delete promo code"
+                          onClick={() => {
+                            deleteCoupon(item.id);
+                            setNoticeBanner(`Deleted promo code ${item.code}.`);
+                          }}
+                          className="h-[26px] w-[26px] rounded-[4px] border border-[#e5e7eb] bg-white hover:bg-[#ffedea] hover:border-[#fca5a5] text-[#5f6368] hover:text-[#831c1e] inline-flex items-center justify-center cursor-pointer transition-colors"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
           </div>
@@ -1622,13 +1995,13 @@ export default function ReviewsPage() {
             aria-label="Channel attribution matrix"
             className="bg-white border border-[#e8e8e8] rounded-[8px] overflow-hidden"
           >
-            <div className="px-4 py-3 border-b border-[#e5e7eb] flex items-center justify-between">
+            <div className="px-4 py-3 border-b border-[#e5e7eb] flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-[14px] font-semibold text-[#111111]">
-                  Channel Attribution &amp; Conversion Tracing
+                  Channel Attribution &amp; Destination Links
                 </h2>
                 <p className="text-[12px] text-[#5f6368]">
-                  Breakdown of customer actions across review directories and social follow links
+                  Edit each review directory or social URL — updates the customer QR standee live ({storeShortName})
                 </p>
               </div>
               <span className="text-[12px] text-[#5f6368] tabular-nums">
@@ -1640,61 +2013,142 @@ export default function ReviewsPage() {
               {[...qrSummary.directoryChannels, ...qrSummary.socialChannels].map(
                 (ch) => {
                   const isSocial = ch.category === "Social Follow";
+                  const isEditing = editingChannelId === ch.id;
+
                   return (
-                    <div
-                      key={ch.id}
-                      className="px-4 py-3 flex items-center justify-between gap-4 hover:bg-[#fafafa] transition-colors"
-                    >
-                      <div className="flex items-center gap-3 min-w-0 sm:w-[35%]">
-                        <ChannelBrandBadge channelId={ch.id} />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[13px] font-medium text-[#111111] truncate">
-                              {ch.label}
-                            </span>
-                            <span className="px-1.5 py-0.2 rounded-[4px] bg-[#f3f4f6] text-[#5f6368] text-[10px] font-medium shrink-0">
-                              {isSocial ? "Social Follow" : "Review"}
+                    <div key={ch.id} className="hover:bg-[#fafafa] transition-colors">
+                      <div className="px-4 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-4">
+                        <div className="flex items-center gap-3 min-w-0 sm:w-[38%]">
+                          <ChannelBrandBadge channelId={ch.id} />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[13px] font-medium text-[#111111] truncate">
+                                {ch.label}
+                              </span>
+                              <span className="px-1.5 py-0.2 rounded-[4px] bg-[#f3f4f6] text-[#5f6368] text-[10px] font-medium shrink-0">
+                                {isSocial ? "Social Follow" : "Review"}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 text-[11px] text-[#5f6368] min-w-0">
+                              <span className="truncate">{ch.handleOrTarget}</span>
+                              {ch.destinationUrl && (
+                                <a
+                                  href={ch.destinationUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={ch.destinationUrl}
+                                  className="text-[#00807A] hover:underline inline-flex items-center shrink-0"
+                                >
+                                  <ExternalLink className="w-3 h-3" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Progress Bar (Subtle & Clean) */}
+                        <div className="hidden md:flex flex-1 items-center gap-2.5 max-w-[240px]">
+                          <div className="w-full h-[6px] rounded-full bg-[#f1f3f4] overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${
+                                isSocial ? "bg-[#15803d]" : "bg-[#111111]"
+                              }`}
+                              style={{ width: `${ch.convRate}%` }}
+                            />
+                          </div>
+                          <span className="text-[11px] font-medium text-[#5f6368] tabular-nums shrink-0 w-9 text-right">
+                            {ch.convRate}%
+                          </span>
+                        </div>
+
+                        {/* Numbers + Edit URL Button */}
+                        <div className="flex items-center gap-3 shrink-0 text-right tabular-nums text-[12px]">
+                          <div>
+                            <span className="font-semibold text-[#111111]">
+                              {ch.clicks}
+                            </span>{" "}
+                            <span className="text-[#5f6368]">clicks</span>
+                          </div>
+                          <span className="text-[#d1d5db]">→</span>
+                          <div>
+                            <span className="font-semibold text-[#15803d]">
+                              {ch.verifiedConversions}
+                            </span>{" "}
+                            <span className="text-[#5f6368]">
+                              {isSocial ? "followed" : "reviewed"}
                             </span>
                           </div>
-                          <span className="text-[11px] text-[#5f6368] block truncate">
-                            {ch.handleOrTarget}
-                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              isEditing
+                                ? setEditingChannelId(null)
+                                : openEditChannel(ch)
+                            }
+                            className="h-[26px] px-2 rounded-[4px] border border-[#d1d5db] bg-white hover:bg-[#f3f4f6] text-[11px] font-medium text-[#111111] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                          >
+                            <Pencil className="w-3 h-3 text-[#5f6368]" />
+                            <span>{isEditing ? "Close" : "Edit URL"}</span>
+                          </button>
                         </div>
                       </div>
 
-                      {/* Progress Bar (Subtle & Clean) */}
-                      <div className="hidden sm:flex flex-1 items-center gap-2.5 max-w-[280px]">
-                        <div className="w-full h-[6px] rounded-full bg-[#f1f3f4] overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all duration-300 ${
-                              isSocial ? "bg-[#15803d]" : "bg-[#111111]"
-                            }`}
-                            style={{ width: `${ch.convRate}%` }}
-                          />
+                      {isEditing && (
+                        <div className="px-4 pb-3.5 pt-1 bg-[#f9fafb] border-t border-[#f2f2f2] flex flex-col gap-2.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                              <label className="block text-[10.5px] font-medium text-[#5f6368] mb-1">
+                                Display Handle / Subtitle
+                              </label>
+                              <input
+                                type="text"
+                                value={editChannelHandle}
+                                onChange={(e) => setEditChannelHandle(e.target.value)}
+                                placeholder="e.g. @smartfonedoctor.philly"
+                                className="w-full h-[30px] px-2.5 rounded-[5px] border border-[#d1d5db] text-[12px] bg-white focus:outline-none focus:border-[#111111]"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10.5px] font-medium text-[#5f6368] mb-1">
+                                Destination URL (opened when customer taps)
+                              </label>
+                              <input
+                                type="url"
+                                value={editChannelUrl}
+                                onChange={(e) => setEditChannelUrl(e.target.value)}
+                                placeholder="https://..."
+                                className="w-full h-[30px] px-2.5 rounded-[5px] border border-[#d1d5db] text-[12px] font-mono bg-white focus:outline-none focus:border-[#111111]"
+                              />
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] text-[#5f6368]">
+                              Applies to:{" "}
+                              <strong className="text-[#111111]">
+                                {isAllStores
+                                  ? "All 3 Philadelphia branches"
+                                  : selectedStore.address}
+                              </strong>
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setEditingChannelId(null)}
+                                className="h-[26px] px-2.5 rounded-[5px] border border-[#d1d5db] bg-white text-[11px] text-[#5f6368] hover:text-[#111111] cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleSaveEditChannel}
+                                className="h-[26px] px-3 rounded-[5px] bg-[#111111] text-white text-[11px] font-medium hover:bg-[#222222] cursor-pointer"
+                              >
+                                Save Destination URL
+                              </button>
+                            </div>
+                          </div>
                         </div>
-                        <span className="text-[11px] font-medium text-[#5f6368] tabular-nums shrink-0 w-9 text-right">
-                          {ch.convRate}%
-                        </span>
-                      </div>
-
-                      {/* Numbers */}
-                      <div className="flex items-center gap-4 shrink-0 text-right tabular-nums text-[12px]">
-                        <div>
-                          <span className="font-semibold text-[#111111]">
-                            {ch.clicks}
-                          </span>{" "}
-                          <span className="text-[#5f6368]">clicks</span>
-                        </div>
-                        <span className="text-[#d1d5db]">→</span>
-                        <div>
-                          <span className="font-semibold text-[#15803d]">
-                            {ch.verifiedConversions}
-                          </span>{" "}
-                          <span className="text-[#5f6368]">
-                            {isSocial ? "followed" : "reviewed"}
-                          </span>
-                        </div>
-                      </div>
+                      )}
                     </div>
                   );
                 }
@@ -1707,7 +2161,7 @@ export default function ReviewsPage() {
             aria-label="Recent in-store activity feed"
             className="bg-white border border-[#e8e8e8] rounded-[8px] overflow-hidden"
           >
-            <div className="px-4 py-3 border-b border-[#e5e7eb] flex items-center justify-between">
+            <div className="px-4 py-3 border-b border-[#e5e7eb] flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-[14px] font-semibold text-[#111111]">
                   Recent Scan &amp; Conversion Activity
@@ -1716,46 +2170,89 @@ export default function ReviewsPage() {
                   Verified visits, channel clicks, and promo redemptions
                 </p>
               </div>
-              <span className="text-[11px] text-[#5f6368]">Live updates</span>
+              <div className="flex items-center gap-2">
+                {confirmResetStats ? (
+                  <>
+                    <span className="text-[11px] text-[#831c1e] font-medium">
+                      Reset demo counts to 0?
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetDemoStats(isAllStores ? undefined : selectedStoreId);
+                        setConfirmResetStats(false);
+                        setNoticeBanner(
+                          `Reset QR & tracking counters to 0 for ${storeShortName}. Links, URLs & promo codes were kept.`
+                        );
+                      }}
+                      className="h-[24px] px-2 rounded-[4px] bg-[#831c1e] text-white text-[11px] font-medium cursor-pointer"
+                    >
+                      Confirm Reset
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmResetStats(false)}
+                      className="h-[24px] px-2 rounded-[4px] border border-[#d1d5db] bg-white text-[11px] text-[#5f6368] cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmResetStats(true)}
+                    className="h-[26px] px-2.5 rounded-[5px] border border-[#e5e7eb] bg-white hover:bg-[#f9fafb] text-[11px] font-medium text-[#5f6368] hover:text-[#111111] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Reset demo stats</span>
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="divide-y divide-[#f2f2f2]">
-              {qrSummary.scopedEvents.slice(0, 8).map((ev) => (
-                <div
-                  key={ev.id}
-                  className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#fafafa] transition-colors text-[12px]"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <ChannelBrandBadge channelId={ev.channelId} />
-                    <div className="min-w-0">
-                      <span className="font-medium text-[#111111] block truncate">
-                        {ev.channelLabel}
+            {qrSummary.scopedEvents.length === 0 ? (
+              <div className="px-4 py-8 text-center text-[12px] text-[#5f6368]">
+                No scans or channel clicks recorded yet for {storeShortName}. Scan your QR standee to see live activity here.
+              </div>
+            ) : (
+              <div className="divide-y divide-[#f2f2f2]">
+                {qrSummary.scopedEvents.slice(0, 10).map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#fafafa] transition-colors text-[12px]"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <ChannelBrandBadge channelId={ev.channelId} />
+                      <div className="min-w-0">
+                        <span className="font-medium text-[#111111] block truncate">
+                          {ev.channelLabel}
+                        </span>
+                        <span className="text-[11px] text-[#5f6368]">
+                          {storeAddressFor(ev.storeId)} · {ev.deviceOs} · {ev.source}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span
+                        className={`px-2 py-0.5 rounded-[4px] text-[11px] font-medium ${
+                          ev.outcome.includes("Verified")
+                            ? "bg-[#dcfae5] text-[#04250e]"
+                            : ev.outcome.includes("Shield")
+                            ? "bg-[#fffbeb] text-[#92400e] border border-[#fde68a]"
+                            : "bg-[#f3f4f6] text-[#111111]"
+                        }`}
+                      >
+                        {ev.outcome}
                       </span>
-                      <span className="text-[11px] text-[#5f6368]">
-                        {storeAddressFor(ev.storeId)} · {ev.deviceOs} · {ev.source}
+                      <span className="text-[11px] text-[#5f6368] tabular-nums">
+                        {formatRelativeEventTime(ev.timestamp)}
                       </span>
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span
-                      className={`px-2 py-0.5 rounded-[4px] text-[11px] font-medium ${
-                        ev.outcome.includes("Verified")
-                          ? "bg-[#dcfae5] text-[#04250e]"
-                          : ev.outcome.includes("Shield")
-                          ? "bg-[#fffbeb] text-[#92400e] border border-[#fde68a]"
-                          : "bg-[#f3f4f6] text-[#111111]"
-                      }`}
-                    >
-                      {ev.outcome}
-                    </span>
-                    <span className="text-[11px] text-[#5f6368] tabular-nums">
-                      {ev.timestamp}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </section>
         </div>
       )}

@@ -1,12 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { STORES, StoreLocation } from "@/lib/stores";
-import { useQrTracking, TrackingChannelId } from "@/lib/qrTracking";
+import {
+  useQrTracking,
+  type TrackingChannelId,
+  type ChannelMetric,
+  type CouponCode,
+} from "@/lib/qrTracking";
 import { ChannelBrandBadge } from "@/components/Dashboard/QrCodeSvg";
 import { Star, Check, ExternalLink, MapPin, Phone } from "lucide-react";
-import { getStoreBranchesAction } from "@/actions/settings";
+import { getPublicStandeeDataAction } from "@/actions/reviews";
 
 const SLUG_TO_STORE_ID: Record<string, number> = {
   "phl-01": 1,
@@ -17,6 +22,12 @@ const SLUG_TO_STORE_ID: Record<string, number> = {
   "3": 3,
 };
 
+const STORE_BASELINE_RATING: Record<number, { rating: number; reviews: number }> = {
+  1: { rating: 4.9, reviews: 60 },
+  2: { rating: 5.0, reviews: 13 },
+  3: { rating: 4.3, reviews: 35 },
+};
+
 const STAR_LABELS: Record<number, string> = {
   5: "Awesome! Choose a platform below to review or follow:",
   4: "Glad we could help! Share a quick review or follow us:",
@@ -25,89 +36,187 @@ const STAR_LABELS: Record<number, string> = {
   1: "Tell our store manager what happened so we can make it right:",
 };
 
+function parseQuerySource(
+  raw: string | null
+): "Counter QR Standee" | "SMS Invite Link" | "Receipt QR" {
+  const clean = (raw || "").toLowerCase();
+  if (clean === "sms") return "SMS Invite Link";
+  if (clean === "receipt" || clean === "receipt-qr") return "Receipt QR";
+  return "Counter QR Standee";
+}
+
+function resolveMatchingCoupon(
+  coupons: CouponCode[],
+  channelId: TrackingChannelId,
+  storeId: number
+): { id?: string; code: string; discount: string } {
+  const exact = coupons.find(
+    (c) => c.active && c.channelId === channelId && c.storeId === storeId
+  );
+  if (exact) return { id: exact.id, code: exact.code, discount: exact.discount };
+
+  const storeAny = coupons.find(
+    (c) => c.active && c.channelId === "all" && c.storeId === storeId
+  );
+  if (storeAny) return { id: storeAny.id, code: storeAny.code, discount: storeAny.discount };
+
+  const channelAny = coupons.find(
+    (c) => c.active && c.channelId === channelId && c.storeId === "all"
+  );
+  if (channelAny) return { id: channelAny.id, code: channelAny.code, discount: channelAny.discount };
+
+  const globalAny = coupons.find(
+    (c) => c.active && c.channelId === "all" && c.storeId === "all"
+  );
+  if (globalAny) return { id: globalAny.id, code: globalAny.code, discount: globalAny.discount };
+
+  return {
+    code: `PHL${storeId}-${channelId.toUpperCase().slice(0, 3)}5`,
+    discount: "$5 Off",
+  };
+}
+
 export default function CustomerQrReviewHubPage() {
   const params = useParams<{ storeSlug: string }>();
   const rawSlug = params?.storeSlug || "phl-01";
   const storeId = SLUG_TO_STORE_ID[rawSlug.toLowerCase()] ?? 1;
   const initialStore = STORES.find((s) => s.id === storeId) ?? STORES[0];
+
   const [store, setStore] = useState<StoreLocation>(initialStore);
+  const [liveRating, setLiveRating] = useState<number>(
+    STORE_BASELINE_RATING[storeId]?.rating ?? 4.9
+  );
+  const [liveReviewsCount, setLiveReviewsCount] = useState<number>(
+    STORE_BASELINE_RATING[storeId]?.reviews ?? 60
+  );
+  const [liveChannels, setLiveChannels] = useState<
+    Record<TrackingChannelId, ChannelMetric> | null
+  >(null);
+  const [liveCoupons, setLiveCoupons] = useState<CouponCode[]>([]);
 
-  useEffect(() => {
-    async function loadDbStore() {
-      try {
-        const res = await getStoreBranchesAction();
-        if (res.success && res.data && res.data.length > 0) {
-          const match = res.data.find((b) => b.id === storeId) || res.data[storeId - 1];
-          if (match) {
-            setStore((prev) => ({
-              ...prev,
-              name: match.name,
-              address: match.address,
-              phone: match.phone,
-              email: match.email || prev.email,
-              businessHours: match.businessHours || prev.businessHours,
-              gmbUrl: match.gmbUrl || prev.gmbUrl,
-            }));
-          }
-        }
-      } catch (err) {
-        console.error("Failed to load store branch from db:", err);
-      }
-    }
-    loadDbStore();
-  }, [storeId]);
-
-  const { recordQrScan, recordChannelClick, recordShieldIntercept } =
+  const { byStore, coupons: hookCoupons, recordQrScan, recordChannelClick, recordShieldIntercept } =
     useQrTracking();
 
   const [selectedStars, setSelectedStars] = useState<number>(5);
   const [clickedChannel, setClickedChannel] =
     useState<TrackingChannelId | null>(null);
-  const [unlockedPerkCode, setUnlockedPerkCode] = useState<string | null>(null);
+  const [unlockedPerk, setUnlockedPerk] = useState<{
+    code: string;
+    discount: string;
+  } | null>(null);
   const [shieldMessage, setShieldMessage] = useState("");
   const [shieldPhone, setShieldPhone] = useState("");
   const [shieldSubmitted, setShieldSubmitted] = useState(false);
 
-  // Record the QR scan for this specific branch when the customer opens the link
+  const scanMetaRef = useRef<{
+    deviceOs: "iOS (iPhone)" | "Android";
+    source: "Counter QR Standee" | "SMS Invite Link" | "Receipt QR";
+    linkId?: string;
+  }>({
+    deviceOs: "iOS (iPhone)",
+    source: "Counter QR Standee",
+  });
+  const scanRecordedRef = useRef(false);
+
+  // Load live store branch, live Google rating/reviews, real editable channel URLs, and active coupons
   useEffect(() => {
+    let active = true;
+    async function loadStandeeData() {
+      try {
+        const res = await getPublicStandeeDataAction(storeId);
+        if (!active || !res.success || !res.data) return;
+        const d = res.data;
+        setStore((prev) => ({
+          ...prev,
+          name: d.store.name,
+          address: d.store.address,
+          cityStateZip: d.store.cityStateZip,
+          phone: d.store.phone,
+          gmbUrl: d.store.gmbUrl || prev.gmbUrl,
+        }));
+        setLiveRating(d.rating);
+        setLiveReviewsCount(d.reviewsCount);
+        setLiveChannels(d.channels);
+        setLiveCoupons(d.coupons);
+      } catch (err) {
+        console.error("Failed to load live standee data:", err);
+      }
+    }
+    void loadStandeeData();
+    return () => {
+      active = false;
+    };
+  }, [storeId]);
+
+  // Record the QR scan once per visit with real device OS, query source (?src=...), and linkId (?link=...)
+  useEffect(() => {
+    if (scanRecordedRef.current) return;
+    scanRecordedRef.current = true;
     const isAndroid =
       typeof navigator !== "undefined" && /android/i.test(navigator.userAgent);
-    recordQrScan(
-      storeId,
-      isAndroid ? "Android" : "iOS (iPhone)",
-      "Counter QR Standee"
-    );
+    const deviceOs: "iOS (iPhone)" | "Android" = isAndroid ? "Android" : "iOS (iPhone)";
+    const search =
+      typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const source = parseQuerySource(search?.get("src") ?? null);
+    const linkId = search?.get("link")?.trim() || undefined;
+
+    scanMetaRef.current = { deviceOs, source, linkId };
+    recordQrScan(storeId, deviceOs, source, linkId);
   }, [storeId, recordQrScan]);
+
+  const activeChannels = liveChannels ?? byStore[storeId]?.channels ?? byStore[1]?.channels;
+  const activeCoupons =
+    liveCoupons.length > 0
+      ? liveCoupons
+      : hookCoupons.filter((c) => c.active && (c.storeId === storeId || c.storeId === "all"));
 
   // Listen for return-to-tab (visibilitychange) after customer opens IG/TikTok/Google app
   useEffect(() => {
-    if (!clickedChannel || unlockedPerkCode) return;
+    if (!clickedChannel || unlockedPerk) return;
     const handleVisibility = () => {
       if (document.visibilityState === "visible" && clickedChannel) {
-        const code = `PHL${storeId}-${clickedChannel.toUpperCase().slice(0, 3)}5`;
-        setUnlockedPerkCode(code);
-        recordChannelClick(storeId, clickedChannel, true, `Perk: ${code}`);
+        const matched = resolveMatchingCoupon(activeCoupons, clickedChannel, storeId);
+        setUnlockedPerk({ code: matched.code, discount: matched.discount });
+        recordChannelClick(storeId, clickedChannel, true, `Perk: ${matched.code}`, {
+          incrementClick: false,
+          deviceOs: scanMetaRef.current.deviceOs,
+          source: scanMetaRef.current.source,
+          linkId: scanMetaRef.current.linkId,
+          couponId: matched.id,
+        });
       }
     };
     document.addEventListener("visibilitychange", handleVisibility);
     return () =>
       document.removeEventListener("visibilitychange", handleVisibility);
-  }, [clickedChannel, unlockedPerkCode, storeId, recordChannelClick]);
+  }, [clickedChannel, unlockedPerk, storeId, activeCoupons, recordChannelClick]);
 
   const handleDestinationClick = (
     channelId: TrackingChannelId,
     url: string
   ) => {
     setClickedChannel(channelId);
-    setUnlockedPerkCode(null);
-    recordChannelClick(storeId, channelId, false, "Outbound QR Click");
+    setUnlockedPerk(null);
+    recordChannelClick(storeId, channelId, false, "Outbound QR Click", {
+      incrementClick: true,
+      deviceOs: scanMetaRef.current.deviceOs,
+      source: scanMetaRef.current.source,
+      linkId: scanMetaRef.current.linkId,
+    });
     window.open(url, "_blank", "noopener,noreferrer");
   };
 
   const handleConfirmFollowOrReview = (channelId: TrackingChannelId) => {
-    const code = `PHL${storeId}-${channelId.toUpperCase().slice(0, 3)}5`;
-    setUnlockedPerkCode(code);
-    recordChannelClick(storeId, clickedChannel ?? channelId, true, `Perk: ${code}`);
+    const targetChannel = clickedChannel ?? channelId;
+    const matched = resolveMatchingCoupon(activeCoupons, targetChannel, storeId);
+    setUnlockedPerk({ code: matched.code, discount: matched.discount });
+    recordChannelClick(storeId, targetChannel, true, `Perk: ${matched.code}`, {
+      incrementClick: false,
+      deviceOs: scanMetaRef.current.deviceOs,
+      source: scanMetaRef.current.source,
+      linkId: scanMetaRef.current.linkId,
+      couponId: matched.id,
+    });
   };
 
   const handleShieldSubmit = (e: React.FormEvent) => {
@@ -116,24 +225,103 @@ export default function CustomerQrReviewHubPage() {
       storeId,
       selectedStars,
       shieldPhone ? `Callback: ${shieldPhone}` : "Manager Recovery Requested",
-      shieldMessage
+      shieldMessage,
+      {
+        deviceOs: scanMetaRef.current.deviceOs,
+        source: scanMetaRef.current.source,
+      }
     );
     setShieldSubmitted(true);
   };
+
+  const reviewItems: Array<{
+    id: TrackingChannelId;
+    title: string;
+    sub: string;
+    badge: string;
+    url: string;
+  }> = [
+    {
+      id: "gmb",
+      title: activeChannels?.gmb?.label || "Google Business Profile",
+      sub: activeChannels?.gmb?.handleOrTarget || `SmartFoneDoctor · ${store.address}`,
+      badge: "Most Popular",
+      url:
+        activeChannels?.gmb?.destinationUrl ||
+        store.gmbUrl ||
+        "https://maps.google.com/?cid=1224574144326701657",
+    },
+    {
+      id: "apple",
+      title: activeChannels?.apple?.label || "Apple Maps (Apple Business)",
+      sub: activeChannels?.apple?.handleOrTarget || "1-Tap Thumbs Up on iPhone Place Card",
+      badge: "iOS Fast Tap",
+      url:
+        activeChannels?.apple?.destinationUrl ||
+        `https://maps.apple.com/?q=${encodeURIComponent(`SmartFoneDoctor ${store.address} Philadelphia`)}`,
+    },
+    {
+      id: "yelp",
+      title: activeChannels?.yelp?.label || "Yelp Philadelphia",
+      sub: activeChannels?.yelp?.handleOrTarget || "Share your 30-minute walk-in repair",
+      badge: "Verified Local",
+      url:
+        activeChannels?.yelp?.destinationUrl ||
+        "https://www.yelp.com/biz/smart-fone-doctor-philadelphia",
+    },
+  ];
+
+  const socialItems: Array<{
+    id: TrackingChannelId;
+    title: string;
+    sub: string;
+    reward: string;
+    url: string;
+  }> = [
+    {
+      id: "instagram",
+      title: activeChannels?.instagram?.label || "Instagram",
+      sub: activeChannels?.instagram?.handleOrTarget || "@smartfonedoctor.philly",
+      reward: `+${resolveMatchingCoupon(activeCoupons, "instagram", storeId).discount}`,
+      url:
+        activeChannels?.instagram?.destinationUrl ||
+        "https://www.instagram.com/smartfonedoctor.philly",
+    },
+    {
+      id: "tiktok",
+      title: activeChannels?.tiktok?.label || "TikTok",
+      sub: activeChannels?.tiktok?.handleOrTarget || "@smartfonedoctor",
+      reward: `+${resolveMatchingCoupon(activeCoupons, "tiktok", storeId).discount}`,
+      url:
+        activeChannels?.tiktok?.destinationUrl ||
+        "https://www.tiktok.com/@smartfonedoctor",
+    },
+    {
+      id: "facebook",
+      title: activeChannels?.facebook?.label || "Facebook Page",
+      sub: activeChannels?.facebook?.handleOrTarget || "fb.com/smartfonedoctorphilly",
+      reward: `+${resolveMatchingCoupon(activeCoupons, "facebook", storeId).discount}`,
+      url:
+        activeChannels?.facebook?.destinationUrl ||
+        "https://www.facebook.com/smartfonedoctorphilly",
+    },
+  ];
 
   return (
     <div className="min-h-screen bg-[#f9fafb] text-[#111111] flex flex-col items-center justify-center px-4 py-8">
       {/* Standalone Customer Card for this Specific Branch */}
       <main className="w-full max-w-[460px] bg-white border border-[#e8e8e8] rounded-[12px] overflow-hidden">
-        {/* Clean Store Identity Header (No Admin links, No Warranty pill) */}
+        {/* Clean Store Identity Header with Live Google Rating */}
         <div className="p-5 border-b border-[#eaeaea]">
           <div className="flex items-baseline justify-between gap-2">
             <h1 className="text-[20px] font-semibold text-[#111111] tracking-[-0.02em]">
               SmartFoneDoctor
             </h1>
             <span className="text-[13px] font-medium text-[#111111] tabular-nums shrink-0">
-              4.8 <span className="text-amber-500">★</span>{" "}
-              <span className="text-[#5f6368] font-normal">(200+)</span>
+              {liveRating.toFixed(1)} <span className="text-amber-500">★</span>{" "}
+              <span className="text-[#5f6368] font-normal">
+                ({liveReviewsCount.toLocaleString()})
+              </span>
             </span>
           </div>
 
@@ -202,8 +390,8 @@ export default function CustomerQrReviewHubPage() {
           </div>
         </div>
 
-        {/* Unlocked Counter Reward Code Banner */}
-        {unlockedPerkCode && (
+        {/* Unlocked Counter Reward Code Banner (Real Admin Promo Code) */}
+        {unlockedPerk && (
           <div
             role="status"
             aria-live="polite"
@@ -211,36 +399,36 @@ export default function CustomerQrReviewHubPage() {
           >
             <div className="text-[12px]">
               <span className="font-semibold block">
-                $5 Counter Reward Unlocked
+                {unlockedPerk.discount} Counter Reward Unlocked
               </span>
               <span>
                 Show code{" "}
                 <strong className="font-mono underline">
-                  {unlockedPerkCode}
+                  {unlockedPerk.code}
                 </strong>{" "}
                 at {store.address}.
               </span>
             </div>
             <span className="h-[26px] px-2.5 rounded-[4px] bg-white text-[#04250e] font-mono text-[12px] font-semibold inline-flex items-center shrink-0">
-              {unlockedPerkCode}
+              {unlockedPerk.code}
             </span>
           </div>
         )}
 
         {/* Instant Follow / Review Verification Prompt */}
-        {clickedChannel && !unlockedPerkCode && (
+        {clickedChannel && !unlockedPerk && (
           <div className="mx-5 mt-4 p-3.5 rounded-[8px] bg-[#fffbeb] border border-[#fde68a] text-[#92400e] flex items-center justify-between gap-3 text-[12px]">
             <span>
               Opened{" "}
               <strong className="uppercase">{clickedChannel}</strong>. Tap
-              verify to unlock your $5 counter voucher:
+              verify to unlock your counter reward:
             </span>
             <button
               type="button"
               onClick={() => handleConfirmFollowOrReview(clickedChannel)}
               className="h-[28px] px-3 rounded-[5px] bg-[#111111] text-white text-[12px] font-medium shrink-0 cursor-pointer"
             >
-              Verify &amp; claim $5
+              Verify &amp; claim
             </button>
           </div>
         )}
@@ -323,7 +511,7 @@ export default function CustomerQrReviewHubPage() {
             )}
           </div>
         ) : (
-          /* CASE B: 4–5 STARS -> TRACKED REVIEW DIRECTORIES & SOCIAL FOLLOW FUNNEL */
+          /* CASE B: 4–5 STARS -> LIVE CONFIGURED REVIEW DIRECTORIES & SOCIAL FOLLOW FUNNEL */
           <div className="p-5 flex flex-col gap-5">
             {/* 1. Review Directories */}
             <div className="flex flex-col gap-2">
@@ -335,29 +523,7 @@ export default function CustomerQrReviewHubPage() {
               </div>
 
               <div className="divide-y divide-[#f2f2f2] border border-[#e8e8e8] rounded-[8px] overflow-hidden">
-                {[
-                  {
-                    id: "gmb" as TrackingChannelId,
-                    title: "Google Business Profile",
-                    sub: `SmartFoneDoctor · ${store.address}`,
-                    badge: "Most Popular",
-                    url: "https://www.google.com/maps",
-                  },
-                  {
-                    id: "apple" as TrackingChannelId,
-                    title: "Apple Maps (Apple Business)",
-                    sub: "1-Tap Thumbs Up on iPhone Place Card",
-                    badge: "iOS Fast Tap",
-                    url: "https://maps.apple.com",
-                  },
-                  {
-                    id: "yelp" as TrackingChannelId,
-                    title: "Yelp Philadelphia",
-                    sub: "Share your 30-minute walk-in repair",
-                    badge: "Verified Local",
-                    url: "https://www.yelp.com",
-                  },
-                ].map((item) => (
+                {reviewItems.map((item) => (
                   <button
                     key={item.id}
                     type="button"
@@ -396,34 +562,12 @@ export default function CustomerQrReviewHubPage() {
                   2. Follow us on social
                 </span>
                 <span className="text-[#15803d] font-medium">
-                  Unlocks $5 counter code
+                  Unlocks counter reward
                 </span>
               </div>
 
               <div className="divide-y divide-[#f2f2f2] border border-[#e8e8e8] rounded-[8px] overflow-hidden">
-                {[
-                  {
-                    id: "instagram" as TrackingChannelId,
-                    title: "Instagram",
-                    sub: "@smartfonedoctor.philly · Repair reels & student deals",
-                    reward: "+$5 Off Code",
-                    url: "https://www.instagram.com",
-                  },
-                  {
-                    id: "tiktok" as TrackingChannelId,
-                    title: "TikTok",
-                    sub: "@smartfonedoctor · 30-min screen & PS5 HDMI fixes",
-                    reward: "+$5 Off Code",
-                    url: "https://www.tiktok.com",
-                  },
-                  {
-                    id: "facebook" as TrackingChannelId,
-                    title: "Facebook Page",
-                    sub: "SmartFoneDoctor Philadelphia",
-                    reward: "+Free Lens Wipe",
-                    url: "https://www.facebook.com",
-                  },
-                ].map((soc) => (
+                {socialItems.map((soc) => (
                   <button
                     key={soc.id}
                     type="button"

@@ -6,8 +6,67 @@ import {
   recordQrEventAction,
   addQrCouponAction,
   deactivateQrCouponAction,
+  updateQrCouponAction,
+  deleteQrCouponAction,
   addQrTrackedLinkAction,
+  updateQrTrackedLinkAction,
+  deleteQrTrackedLinkAction,
+  updateQrChannelAction,
+  resetQrDemoStatsAction,
 } from "@/actions/reviews";
+
+export function formatRelativeEventTime(raw: string): string {
+  if (!raw) return "";
+  const parsed = Date.parse(raw);
+  if (!Number.isFinite(parsed)) return raw; // Legacy human string like "4 mins ago"
+  const diffSec = Math.max(0, Math.floor((Date.now() - parsed) / 1000));
+  if (diffSec < 60) return "Just now";
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return new Date(parsed).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+export function sourceToQueryParam(source: TrackedLink["source"]): string {
+  switch (source) {
+    case "SMS":
+      return "sms";
+    case "IG Bio":
+      return "ig-bio";
+    case "TikTok Bio":
+      return "tiktok-bio";
+    case "Receipt QR":
+      return "receipt";
+    default:
+      return "counter";
+  }
+}
+
+export function buildTrackedLinkPath(
+  link: Pick<TrackedLink, "id" | "slug" | "source">
+): string {
+  const cleanSlug = (link.slug || "phl-01").replace(/^\/+/, "");
+  const src = sourceToQueryParam(link.source);
+  return `/review/${cleanSlug}?src=${src}&link=${encodeURIComponent(link.id)}`;
+}
+
+export function buildTrackedLinkUrl(
+  link: Pick<TrackedLink, "id" | "slug" | "source">,
+  origin?: string
+): string {
+  const base =
+    origin ||
+    (typeof window !== "undefined" && window.location.origin
+      ? window.location.origin
+      : "https://smartfonedoctor.com");
+  return `${base.replace(/\/$/, "")}${buildTrackedLinkPath(link)}`;
+}
 
 export type TrackingChannelId =
   | "gmb"
@@ -362,11 +421,11 @@ export interface TrackedLink {
 
 // ─── Default seed data ────────────────────────────────────────────────────────
 export const INITIAL_COUPONS: CouponCode[] = [
-  { id: "c1", code: "PHL1-INS5",   discount: "$5 Off",         channelId: "instagram", storeId: 1, uses: 68,  maxUses: null, expiresAt: null,         active: true },
-  { id: "c2", code: "PHL1-TT5",    discount: "$5 Off",         channelId: "tiktok",    storeId: 1, uses: 53,  maxUses: null, expiresAt: null,         active: true },
-  { id: "c3", code: "PHL2-INS5",   discount: "$5 Off",         channelId: "instagram", storeId: 2, uses: 61,  maxUses: null, expiresAt: null,         active: true },
-  { id: "c4", code: "PHL1-FB5",    discount: "Free Lens Wipe", channelId: "facebook",  storeId: 1, uses: 27,  maxUses: null, expiresAt: "2025-03-01", active: true },
-  { id: "c5", code: "SPRING25",    discount: "10% Off",        channelId: "all",       storeId: "all", uses: 12, maxUses: 100, expiresAt: "2025-04-15", active: true },
+  { id: "c1", code: "PHL1-INS5",   discount: "$5 Off",         channelId: "instagram", storeId: 1, uses: 68,  maxUses: null, expiresAt: null, active: true },
+  { id: "c2", code: "PHL1-TT5",    discount: "$5 Off",         channelId: "tiktok",    storeId: 1, uses: 53,  maxUses: null, expiresAt: null, active: true },
+  { id: "c3", code: "PHL2-INS5",   discount: "$5 Off",         channelId: "instagram", storeId: 2, uses: 61,  maxUses: null, expiresAt: null, active: true },
+  { id: "c4", code: "PHL1-FB5",    discount: "Free Lens Wipe", channelId: "facebook",  storeId: 1, uses: 27,  maxUses: null, expiresAt: null, active: true },
+  { id: "c5", code: "VIP5OFF",     discount: "$5 Off",         channelId: "all",       storeId: "all", uses: 12, maxUses: null, expiresAt: null, active: true },
 ];
 
 export const INITIAL_LINKS: TrackedLink[] = [
@@ -463,7 +522,8 @@ export function useQrTracking() {
     (
       storeId: number,
       deviceOs: "iOS (iPhone)" | "Android" = "iOS (iPhone)",
-      source: "Counter QR Standee" | "SMS Invite Link" | "Receipt QR" = "Counter QR Standee"
+      source: "Counter QR Standee" | "SMS Invite Link" | "Receipt QR" = "Counter QR Standee",
+      linkId?: string
     ) => {
       const current = loadState();
       const target = current.byStore[storeId] ?? current.byStore[1];
@@ -494,7 +554,7 @@ export function useQrTracking() {
       };
       saveState(next);
       setData(next);
-      void recordQrEventAction({ type: "scan", storeId, deviceOs, source })
+      void recordQrEventAction({ type: "scan", storeId, deviceOs, source, linkId })
         .then((res) => {
           if (res.success && res.state) {
             saveState(res.state);
@@ -511,16 +571,24 @@ export function useQrTracking() {
       storeId: number,
       channelId: TrackingChannelId,
       verifiedConversion: boolean = false,
-      perkOrNote?: string
+      perkOrNote?: string,
+      meta?: {
+        incrementClick?: boolean;
+        deviceOs?: "iOS (iPhone)" | "Android";
+        source?: "Counter QR Standee" | "SMS Invite Link" | "Receipt QR";
+        linkId?: string;
+        couponId?: string;
+      }
     ) => {
       const current = loadState();
       const target = current.byStore[storeId] ?? current.byStore[1];
       const ch = target.channels[channelId];
       if (!ch) return;
 
+      const shouldIncClick = meta?.incrementClick !== false;
       const updatedChannel: ChannelMetric = {
         ...ch,
-        clicks: ch.clicks + 1,
+        clicks: shouldIncClick ? ch.clicks + 1 : ch.clicks,
         verifiedConversions: verifiedConversion
           ? ch.verifiedConversions + 1
           : ch.verifiedConversions,
@@ -530,9 +598,9 @@ export function useQrTracking() {
       const newEvent: QrScanEvent = {
         id: `ev-${Date.now()}`,
         storeId,
-        timestamp: "Just now",
-        deviceOs: channelId === "apple" ? "iOS (iPhone)" : "iOS (iPhone)",
-        source: "Counter QR Standee",
+        timestamp: new Date().toISOString(),
+        deviceOs: meta?.deviceOs ?? "iOS (iPhone)",
+        source: meta?.source ?? "Counter QR Standee",
         channelId,
         channelLabel: `${ch.label} (${ch.handleOrTarget})`,
         outcome: verifiedConversion
@@ -557,7 +625,7 @@ export function useQrTracking() {
             },
           },
         },
-        events: [newEvent, ...current.events].slice(0, 20),
+        events: [newEvent, ...current.events].slice(0, 30),
       };
       saveState(next);
       setData(next);
@@ -566,7 +634,12 @@ export function useQrTracking() {
         storeId,
         channelId,
         verifiedConversion,
+        incrementClick: meta?.incrementClick,
         perkOrNote,
+        deviceOs: meta?.deviceOs,
+        source: meta?.source,
+        linkId: meta?.linkId,
+        couponId: meta?.couponId,
       })
         .then((res) => {
           if (res.success && res.state) {
@@ -580,15 +653,24 @@ export function useQrTracking() {
   );
 
   const recordShieldIntercept = useCallback(
-    (storeId: number, rating: number, feedbackNote: string, message?: string) => {
+    (
+      storeId: number,
+      rating: number,
+      feedbackNote: string,
+      message?: string,
+      meta?: {
+        deviceOs?: "iOS (iPhone)" | "Android";
+        source?: "Counter QR Standee" | "SMS Invite Link" | "Receipt QR";
+      }
+    ) => {
       const current = loadState();
       const target = current.byStore[storeId] ?? current.byStore[1];
       const newEvent: QrScanEvent = {
         id: `ev-${Date.now()}`,
         storeId,
-        timestamp: "Just now",
-        deviceOs: "iOS (iPhone)",
-        source: "Counter QR Standee",
+        timestamp: new Date().toISOString(),
+        deviceOs: meta?.deviceOs ?? "iOS (iPhone)",
+        source: meta?.source ?? "Counter QR Standee",
         channelId: "shield-intercept",
         channelLabel: `Private Feedback Shield (${rating}★ Intercepted)`,
         outcome: "Private Shield Intercepted (1-3★)",
@@ -604,7 +686,7 @@ export function useQrTracking() {
             shieldIntercepts: target.shieldIntercepts + 1,
           },
         },
-        events: [newEvent, ...current.events].slice(0, 20),
+        events: [newEvent, ...current.events].slice(0, 30),
       };
       saveState(next);
       setData(next);
@@ -614,6 +696,8 @@ export function useQrTracking() {
         rating,
         feedbackNote,
         message,
+        deviceOs: meta?.deviceOs,
+        source: meta?.source,
       })
         .then((res) => {
           if (res.success && res.state) {
@@ -663,6 +747,47 @@ export function useQrTracking() {
       .catch(() => {});
   }, []);
 
+  const updateCoupon = useCallback(
+    (couponId: string, updates: Partial<Omit<CouponCode, "id" | "uses">>) => {
+      const current = loadState();
+      const next: StoredPayload = {
+        ...current,
+        coupons: current.coupons.map((c) =>
+          c.id === couponId ? { ...c, ...updates } : c
+        ),
+      };
+      saveState(next);
+      setData(next);
+      void updateQrCouponAction(couponId, updates)
+        .then((res) => {
+          if (res.success && res.state) {
+            saveState(res.state);
+            setData(res.state);
+          }
+        })
+        .catch(() => {});
+    },
+    []
+  );
+
+  const deleteCoupon = useCallback((couponId: string) => {
+    const current = loadState();
+    const next: StoredPayload = {
+      ...current,
+      coupons: current.coupons.filter((c) => c.id !== couponId),
+    };
+    saveState(next);
+    setData(next);
+    void deleteQrCouponAction(couponId)
+      .then((res) => {
+        if (res.success && res.state) {
+          saveState(res.state);
+          setData(res.state);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   // ─── Link management ────────────────────────────────────────────────────────
   const addLink = useCallback((link: Omit<TrackedLink, "id" | "scans" | "clicks" | "verified">) => {
     const current = loadState();
@@ -671,6 +796,100 @@ export function useQrTracking() {
     saveState(next);
     setData(next);
     void addQrTrackedLinkAction(link)
+      .then((res) => {
+        if (res.success && res.state) {
+          saveState(res.state);
+          setData(res.state);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const updateLink = useCallback(
+    (linkId: string, updates: Partial<Pick<TrackedLink, "label" | "slug" | "source" | "storeId">>) => {
+      const current = loadState();
+      const next: StoredPayload = {
+        ...current,
+        links: current.links.map((l) => (l.id === linkId ? { ...l, ...updates } : l)),
+      };
+      saveState(next);
+      setData(next);
+      void updateQrTrackedLinkAction(linkId, updates)
+        .then((res) => {
+          if (res.success && res.state) {
+            saveState(res.state);
+            setData(res.state);
+          }
+        })
+        .catch(() => {});
+    },
+    []
+  );
+
+  const deleteLink = useCallback((linkId: string) => {
+    const current = loadState();
+    const next: StoredPayload = {
+      ...current,
+      links: current.links.filter((l) => l.id !== linkId),
+    };
+    saveState(next);
+    setData(next);
+    void deleteQrTrackedLinkAction(linkId)
+      .then((res) => {
+        if (res.success && res.state) {
+          saveState(res.state);
+          setData(res.state);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // ─── Channel destination URL & handle management ───────────────────────────
+  const updateChannel = useCallback(
+    (input: {
+      storeId: number | "all";
+      channelId: TrackingChannelId;
+      handleOrTarget: string;
+      destinationUrl: string;
+    }) => {
+      const current = loadState();
+      const targetIds = input.storeId === "all" ? [1, 2, 3] : [input.storeId];
+      const nextByStore = { ...current.byStore };
+      const cleanUrl = input.destinationUrl.trim();
+      const normalizedUrl =
+        cleanUrl && !/^https?:\/\//i.test(cleanUrl) ? `https://${cleanUrl}` : cleanUrl;
+      for (const sid of targetIds) {
+        const st = nextByStore[sid];
+        if (!st || !st.channels[input.channelId]) continue;
+        nextByStore[sid] = {
+          ...st,
+          channels: {
+            ...st.channels,
+            [input.channelId]: {
+              ...st.channels[input.channelId],
+              handleOrTarget: input.handleOrTarget.trim() || st.channels[input.channelId].handleOrTarget,
+              destinationUrl: normalizedUrl || st.channels[input.channelId].destinationUrl,
+            },
+          },
+        };
+      }
+      const next: StoredPayload = { ...current, byStore: nextByStore };
+      saveState(next);
+      setData(next);
+      void updateQrChannelAction(input)
+        .then((res) => {
+          if (res.success && res.state) {
+            saveState(res.state);
+            setData(res.state);
+          }
+        })
+        .catch(() => {});
+    },
+    []
+  );
+
+  const resetDemoStats = useCallback((storeId?: number) => {
+    void resetQrDemoStatsAction(storeId)
       .then((res) => {
         if (res.success && res.state) {
           saveState(res.state);
@@ -690,7 +909,13 @@ export function useQrTracking() {
     recordShieldIntercept,
     addCoupon,
     deactivateCoupon,
+    updateCoupon,
+    deleteCoupon,
     addLink,
+    updateLink,
+    deleteLink,
+    updateChannel,
+    resetDemoStats,
   };
 }
 

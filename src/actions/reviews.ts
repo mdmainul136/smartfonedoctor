@@ -16,12 +16,16 @@ import {
   PHILLY_STORES,
 } from "@/lib/externalApis";
 import { triggerApiPullAction } from "@/actions/thirdPartyApis";
+import { getStoreBranchesAction } from "@/actions/settings";
+import { getLiveStoreMetricsById, STORE_GOOGLE_BASELINES } from "@/lib/locationStores";
+import { STORES } from "@/lib/stores";
 import type {
   TrackingChannelId,
   StoreQrAnalytics,
   QrScanEvent,
   CouponCode,
   TrackedLink,
+  ChannelMetric,
 } from "@/lib/qrTracking";
 
 export type ReviewPlatform = "Google" | "Yelp" | "Trustpilot" | "Facebook";
@@ -264,7 +268,7 @@ const DEFAULT_STORE_QR_ANALYTICS: Record<number, StoreQrAnalytics> = {
         label: "Google Business Profile",
         category: "Review Directory",
         handleOrTarget: "SmartFoneDoctor · 33 S 52nd St",
-        destinationUrl: "https://www.google.com/maps",
+        destinationUrl: "https://maps.google.com/?cid=1224574144326701657",
         clicks: 138,
         verifiedConversions: 54,
         verificationMethod: "Google Business API delta",
@@ -274,7 +278,7 @@ const DEFAULT_STORE_QR_ANALYTICS: Record<number, StoreQrAnalytics> = {
         label: "Apple Business Connect",
         category: "Review Directory",
         handleOrTarget: "Apple Maps Place Card (iOS)",
-        destinationUrl: "https://maps.apple.com",
+        destinationUrl: "https://maps.apple.com/?q=SmartFoneDoctor+33+S+52nd+St+Philadelphia+PA+19139",
         clicks: 64,
         verifiedConversions: 29,
         verificationMethod: "iOS Place Card action + return",
@@ -283,8 +287,8 @@ const DEFAULT_STORE_QR_ANALYTICS: Record<number, StoreQrAnalytics> = {
         id: "yelp",
         label: "Yelp for Business",
         category: "Review Directory",
-        handleOrTarget: "yelp.com/biz/smart-fone-doctor",
-        destinationUrl: "https://www.yelp.com",
+        handleOrTarget: "yelp.com/biz/smart-fone-doctor-philadelphia",
+        destinationUrl: "https://www.yelp.com/biz/smart-fone-doctor-philadelphia",
         clicks: 34,
         verifiedConversions: 12,
         verificationMethod: "Yelp Fusion review polling",
@@ -294,7 +298,7 @@ const DEFAULT_STORE_QR_ANALYTICS: Record<number, StoreQrAnalytics> = {
         label: "Instagram",
         category: "Social Follow",
         handleOrTarget: "@smartfonedoctor.philly",
-        destinationUrl: "https://www.instagram.com",
+        destinationUrl: "https://www.instagram.com/smartfonedoctor.philly",
         clicks: 92,
         verifiedConversions: 68,
         verificationMethod: "Return-to-tab $5 Perk + IG Graph",
@@ -304,7 +308,7 @@ const DEFAULT_STORE_QR_ANALYTICS: Record<number, StoreQrAnalytics> = {
         label: "TikTok",
         category: "Social Follow",
         handleOrTarget: "@smartfonedoctor",
-        destinationUrl: "https://www.tiktok.com",
+        destinationUrl: "https://www.tiktok.com/@smartfonedoctor",
         clicks: 76,
         verifiedConversions: 53,
         verificationMethod: "Return-to-tab Perk unlock",
@@ -313,8 +317,8 @@ const DEFAULT_STORE_QR_ANALYTICS: Record<number, StoreQrAnalytics> = {
         id: "facebook",
         label: "Facebook Page",
         category: "Social Follow",
-        handleOrTarget: "fb.com/smartfonedoctor",
-        destinationUrl: "https://www.facebook.com",
+        handleOrTarget: "fb.com/smartfonedoctorphilly",
+        destinationUrl: "https://www.facebook.com/smartfonedoctorphilly",
         clicks: 41,
         verifiedConversions: 27,
         verificationMethod: "Meta Graph Page insights",
@@ -336,7 +340,7 @@ const DEFAULT_STORE_QR_ANALYTICS: Record<number, StoreQrAnalytics> = {
         label: "Google Business Profile",
         category: "Review Directory",
         handleOrTarget: "SmartFoneDoctor · 4016 Lancaster Ave",
-        destinationUrl: "https://www.google.com/maps",
+        destinationUrl: "https://maps.google.com/?q=4016+Lancaster+Ave,+Philadelphia,+PA+19104",
         clicks: 104,
         verifiedConversions: 41,
         verificationMethod: "Google Business API delta",
@@ -346,7 +350,7 @@ const DEFAULT_STORE_QR_ANALYTICS: Record<number, StoreQrAnalytics> = {
         label: "Apple Business Connect",
         category: "Review Directory",
         handleOrTarget: "Apple Maps Place Card (iOS)",
-        destinationUrl: "https://maps.apple.com",
+        destinationUrl: "https://maps.apple.com/?q=SmartFoneDoctor+4016+Lancaster+Ave+Philadelphia+PA+19104",
         clicks: 52,
         verifiedConversions: 21,
         verificationMethod: "iOS Place Card action + return",
@@ -355,8 +359,8 @@ const DEFAULT_STORE_QR_ANALYTICS: Record<number, StoreQrAnalytics> = {
         id: "yelp",
         label: "Yelp for Business",
         category: "Review Directory",
-        handleOrTarget: "yelp.com/biz/smart-fone-doctor-ucity",
-        destinationUrl: "https://www.yelp.com",
+        handleOrTarget: "yelp.com/biz/smart-fone-doctor-philadelphia",
+        destinationUrl: "https://www.yelp.com/biz/smart-fone-doctor-philadelphia",
         clicks: 28,
         verifiedConversions: 9,
         verificationMethod: "Yelp Fusion review polling",
@@ -366,7 +370,7 @@ const DEFAULT_STORE_QR_ANALYTICS: Record<number, StoreQrAnalytics> = {
         label: "Instagram",
         category: "Social Follow",
         handleOrTarget: "@smartfonedoctor.philly",
-        destinationUrl: "https://www.instagram.com",
+        destinationUrl: "https://www.instagram.com/smartfonedoctor.philly",
         clicks: 84,
         verifiedConversions: 61,
         verificationMethod: "Return-to-tab $5 Perk + IG Graph",
@@ -376,7 +380,7 @@ const DEFAULT_STORE_QR_ANALYTICS: Record<number, StoreQrAnalytics> = {
         label: "TikTok",
         category: "Social Follow",
         handleOrTarget: "@smartfonedoctor",
-        destinationUrl: "https://www.tiktok.com",
+        destinationUrl: "https://www.tiktok.com/@smartfonedoctor",
         clicks: 69,
         verifiedConversions: 49,
         verificationMethod: "Return-to-tab Perk unlock",
@@ -385,8 +389,8 @@ const DEFAULT_STORE_QR_ANALYTICS: Record<number, StoreQrAnalytics> = {
         id: "facebook",
         label: "Facebook Page",
         category: "Social Follow",
-        handleOrTarget: "fb.com/smartfonedoctor",
-        destinationUrl: "https://www.facebook.com",
+        handleOrTarget: "fb.com/smartfonedoctorphilly",
+        destinationUrl: "https://www.facebook.com/smartfonedoctorphilly",
         clicks: 29,
         verifiedConversions: 18,
         verificationMethod: "Meta Graph Page insights",
@@ -408,7 +412,7 @@ const DEFAULT_STORE_QR_ANALYTICS: Record<number, StoreQrAnalytics> = {
         label: "Google Business Profile",
         category: "Review Directory",
         handleOrTarget: "SmartFoneDoctor · 4060 Lancaster Ave",
-        destinationUrl: "https://www.google.com/maps",
+        destinationUrl: "https://maps.google.com/?q=4060+Lancaster+Ave,+Philadelphia,+PA+19104",
         clicks: 82,
         verifiedConversions: 33,
         verificationMethod: "Google Business API delta",
@@ -418,7 +422,7 @@ const DEFAULT_STORE_QR_ANALYTICS: Record<number, StoreQrAnalytics> = {
         label: "Apple Business Connect",
         category: "Review Directory",
         handleOrTarget: "Apple Maps Place Card (iOS)",
-        destinationUrl: "https://maps.apple.com",
+        destinationUrl: "https://maps.apple.com/?q=SmartFoneDoctor+4060+Lancaster+Ave+Philadelphia+PA+19104",
         clicks: 38,
         verifiedConversions: 16,
         verificationMethod: "iOS Place Card action + return",
@@ -427,8 +431,8 @@ const DEFAULT_STORE_QR_ANALYTICS: Record<number, StoreQrAnalytics> = {
         id: "yelp",
         label: "Yelp for Business",
         category: "Review Directory",
-        handleOrTarget: "yelp.com/biz/smart-fone-doctor-4060",
-        destinationUrl: "https://www.yelp.com",
+        handleOrTarget: "yelp.com/biz/smart-fone-doctor-philadelphia",
+        destinationUrl: "https://www.yelp.com/biz/smart-fone-doctor-philadelphia",
         clicks: 22,
         verifiedConversions: 8,
         verificationMethod: "Yelp Fusion review polling",
@@ -438,7 +442,7 @@ const DEFAULT_STORE_QR_ANALYTICS: Record<number, StoreQrAnalytics> = {
         label: "Instagram",
         category: "Social Follow",
         handleOrTarget: "@smartfonedoctor.philly",
-        destinationUrl: "https://www.instagram.com",
+        destinationUrl: "https://www.instagram.com/smartfonedoctor.philly",
         clicks: 58,
         verifiedConversions: 42,
         verificationMethod: "Return-to-tab $5 Perk + IG Graph",
@@ -448,7 +452,7 @@ const DEFAULT_STORE_QR_ANALYTICS: Record<number, StoreQrAnalytics> = {
         label: "TikTok",
         category: "Social Follow",
         handleOrTarget: "@smartfonedoctor",
-        destinationUrl: "https://www.tiktok.com",
+        destinationUrl: "https://www.tiktok.com/@smartfonedoctor",
         clicks: 47,
         verifiedConversions: 34,
         verificationMethod: "Return-to-tab Perk unlock",
@@ -457,8 +461,8 @@ const DEFAULT_STORE_QR_ANALYTICS: Record<number, StoreQrAnalytics> = {
         id: "facebook",
         label: "Facebook Page",
         category: "Social Follow",
-        handleOrTarget: "fb.com/smartfonedoctor",
-        destinationUrl: "https://www.facebook.com",
+        handleOrTarget: "fb.com/smartfonedoctorphilly",
+        destinationUrl: "https://www.facebook.com/smartfonedoctorphilly",
         clicks: 21,
         verifiedConversions: 14,
         verificationMethod: "Meta Graph Page insights",
@@ -529,8 +533,8 @@ const DEFAULT_COUPONS: CouponCode[] = [
   { id: "c1", code: "PHL1-INS5", discount: "$5 Off", channelId: "instagram", storeId: 1, uses: 68, maxUses: null, expiresAt: null, active: true },
   { id: "c2", code: "PHL1-TT5", discount: "$5 Off", channelId: "tiktok", storeId: 1, uses: 53, maxUses: null, expiresAt: null, active: true },
   { id: "c3", code: "PHL2-INS5", discount: "$5 Off", channelId: "instagram", storeId: 2, uses: 61, maxUses: null, expiresAt: null, active: true },
-  { id: "c4", code: "PHL1-FB5", discount: "Free Lens Wipe", channelId: "facebook", storeId: 1, uses: 27, maxUses: null, expiresAt: "2025-03-01", active: true },
-  { id: "c5", code: "SPRING25", discount: "10% Off", channelId: "all", storeId: "all", uses: 12, maxUses: 100, expiresAt: "2025-04-15", active: true },
+  { id: "c4", code: "PHL1-FB5", discount: "Free Lens Wipe", channelId: "facebook", storeId: 1, uses: 27, maxUses: null, expiresAt: null, active: true },
+  { id: "c5", code: "VIP5OFF", discount: "$5 Off", channelId: "all", storeId: "all", uses: 12, maxUses: null, expiresAt: null, active: true },
 ];
 
 const DEFAULT_LINKS: TrackedLink[] = [
@@ -596,6 +600,44 @@ async function saveReviewsHub(payload: ReviewsHubPayload): Promise<void> {
   });
 }
 
+const GENERIC_PLACEHOLDER_CHANNEL_URLS = new Set([
+  "https://www.google.com/maps",
+  "https://maps.apple.com",
+  "https://www.yelp.com",
+  "https://www.instagram.com",
+  "https://www.tiktok.com",
+  "https://www.facebook.com",
+]);
+
+function upgradePlaceholderChannelUrls(
+  byStore: Record<number, StoreQrAnalytics>
+): Record<number, StoreQrAnalytics> {
+  const next: Record<number, StoreQrAnalytics> = { ...byStore };
+  for (const sid of [1, 2, 3]) {
+    const store = next[sid];
+    const fallbackStore = DEFAULT_STORE_QR_ANALYTICS[sid];
+    if (!store || !fallbackStore) continue;
+    const updatedChannels = { ...store.channels };
+    (Object.keys(fallbackStore.channels) as TrackingChannelId[]).forEach((cid) => {
+      const ch = updatedChannels[cid];
+      const fb = fallbackStore.channels[cid];
+      if (!ch) {
+        updatedChannels[cid] = fb;
+      } else if (
+        !ch.destinationUrl ||
+        GENERIC_PLACEHOLDER_CHANNEL_URLS.has(ch.destinationUrl.trim())
+      ) {
+        updatedChannels[cid] = {
+          ...ch,
+          destinationUrl: fb.destinationUrl,
+        };
+      }
+    });
+    next[sid] = { ...store, channels: updatedChannels };
+  }
+  return next;
+}
+
 async function loadOrSeedQrTrackingFromDb(): Promise<QrTrackingState> {
   const row = await prisma.taxonomyStore.findUnique({
     where: { id: QR_TRACKING_KEY },
@@ -604,7 +646,7 @@ async function loadOrSeedQrTrackingFromDb(): Promise<QrTrackingState> {
     const parsed = row.data as unknown as Partial<QrTrackingState>;
     if (parsed.byStore) {
       return {
-        byStore: parsed.byStore,
+        byStore: upgradePlaceholderChannelUrls(parsed.byStore),
         events: Array.isArray(parsed.events) ? parsed.events : DEFAULT_QR_EVENTS,
         coupons: Array.isArray(parsed.coupons) ? parsed.coupons : DEFAULT_COUPONS,
         links: Array.isArray(parsed.links) ? parsed.links : DEFAULT_LINKS,
@@ -1004,7 +1046,7 @@ export async function sendReviewInviteSmsAction(leadId: string): Promise<{
     const firstName = (lead?.customer_name || "there").split(" ")[0];
     const smsBody = `Hi ${firstName}, thank you for choosing SmartFoneDoctor (${storeAddr}) for your ${
       lead?.device || "device"
-    } repair! We'd love your feedback: https://smartfonedoctor.com/review/phl-0${storeId}`;
+    } repair! We'd love your feedback: https://smartfonedoctor.com/review/phl-0${storeId}?src=sms`;
     const cleanPhone = (lead?.phone || "").replace(/[^+\d]/g, "");
     const smsUri = `sms:${cleanPhone}?&body=${encodeURIComponent(smsBody)}`;
 
@@ -1076,13 +1118,19 @@ export type PublicQrEventInput =
       storeId: number;
       deviceOs: "iOS (iPhone)" | "Android";
       source: "Counter QR Standee" | "SMS Invite Link" | "Receipt QR";
+      linkId?: string;
     }
   | {
       type: "channel_click";
       storeId: number;
       channelId: TrackingChannelId;
       verifiedConversion?: boolean;
+      incrementClick?: boolean;
       perkOrNote?: string;
+      deviceOs?: "iOS (iPhone)" | "Android";
+      source?: "Counter QR Standee" | "SMS Invite Link" | "Receipt QR";
+      linkId?: string;
+      couponId?: string;
     }
   | {
       type: "shield_intercept";
@@ -1090,7 +1138,35 @@ export type PublicQrEventInput =
       rating: number;
       feedbackNote: string;
       message?: string;
+      deviceOs?: "iOS (iPhone)" | "Android";
+      source?: "Counter QR Standee" | "SMS Invite Link" | "Receipt QR";
     };
+
+function sourceMatchesLink(
+  source: "Counter QR Standee" | "SMS Invite Link" | "Receipt QR",
+  linkSource: TrackedLink["source"]
+): boolean {
+  if (source === "SMS Invite Link") return linkSource === "SMS";
+  if (source === "Receipt QR") return linkSource === "Receipt QR";
+  return linkSource === "Counter QR";
+}
+
+function findMatchingLinkIndex(
+  links: TrackedLink[],
+  storeId: number,
+  source: "Counter QR Standee" | "SMS Invite Link" | "Receipt QR",
+  linkId?: string
+): number {
+  if (linkId) {
+    const exact = links.findIndex((l) => l.id === linkId);
+    if (exact >= 0) return exact;
+  }
+  const bySource = links.findIndex(
+    (l) => l.storeId === storeId && sourceMatchesLink(source, l.source)
+  );
+  if (bySource >= 0) return bySource;
+  return links.findIndex((l) => l.storeId === storeId);
+}
 
 export async function recordQrEventAction(event: PublicQrEventInput): Promise<{
   success: boolean;
@@ -1104,6 +1180,8 @@ export async function recordQrEventAction(event: PublicQrEventInput): Promise<{
     if (!target) {
       return { success: false, error: "Store QR analytics missing" };
     }
+
+    const nowIso = new Date().toISOString();
 
     if (event.type === "scan") {
       state.byStore = {
@@ -1123,17 +1201,27 @@ export async function recordQrEventAction(event: PublicQrEventInput): Promise<{
               : target.smsLinkClicks,
         },
       };
+
+      const linkIdx = findMatchingLinkIndex(state.links, sid, event.source, event.linkId);
+      if (linkIdx >= 0) {
+        state.links = state.links.map((l, idx) =>
+          idx === linkIdx ? { ...l, scans: l.scans + 1 } : l
+        );
+      }
     } else if (event.type === "channel_click") {
       const ch = target.channels[event.channelId];
       if (ch) {
         const verified = Boolean(event.verifiedConversion);
+        const shouldIncClick = event.incrementClick !== false;
         const isSocial = ch.category === "Social Follow";
+        const eventSource = event.source ?? "Counter QR Standee";
+        const eventOs = event.deviceOs ?? "iOS (iPhone)";
         const newEvent: QrScanEvent = {
           id: `ev-${Date.now()}`,
           storeId: sid,
-          timestamp: "Just now",
-          deviceOs: "iOS (iPhone)",
-          source: "Counter QR Standee",
+          timestamp: nowIso,
+          deviceOs: eventOs,
+          source: eventSource,
           channelId: event.channelId,
           channelLabel: `${ch.label} (${ch.handleOrTarget})`,
           outcome: verified
@@ -1153,7 +1241,7 @@ export async function recordQrEventAction(event: PublicQrEventInput): Promise<{
               ...target.channels,
               [event.channelId]: {
                 ...ch,
-                clicks: ch.clicks + 1,
+                clicks: shouldIncClick ? ch.clicks + 1 : ch.clicks,
                 verifiedConversions: verified
                   ? ch.verifiedConversions + 1
                   : ch.verifiedConversions,
@@ -1161,15 +1249,35 @@ export async function recordQrEventAction(event: PublicQrEventInput): Promise<{
             },
           },
         };
-        state.events = [newEvent, ...state.events].slice(0, 20);
+
+        const linkIdx = findMatchingLinkIndex(state.links, sid, eventSource, event.linkId);
+        if (linkIdx >= 0) {
+          state.links = state.links.map((l, idx) =>
+            idx === linkIdx
+              ? {
+                  ...l,
+                  clicks: shouldIncClick ? l.clicks + 1 : l.clicks,
+                  verified: verified ? l.verified + 1 : l.verified,
+                }
+              : l
+          );
+        }
+
+        if (verified && event.couponId) {
+          state.coupons = state.coupons.map((c) =>
+            c.id === event.couponId ? { ...c, uses: c.uses + 1 } : c
+          );
+        }
+
+        state.events = [newEvent, ...state.events].slice(0, 30);
       }
     } else if (event.type === "shield_intercept") {
       const newEvent: QrScanEvent = {
         id: `ev-${Date.now()}`,
         storeId: sid,
-        timestamp: "Just now",
-        deviceOs: "iOS (iPhone)",
-        source: "Counter QR Standee",
+        timestamp: nowIso,
+        deviceOs: event.deviceOs ?? "iOS (iPhone)",
+        source: event.source ?? "Counter QR Standee",
         channelId: "shield-intercept",
         channelLabel: `Private Feedback Shield (${event.rating}★ Intercepted)`,
         outcome: "Private Shield Intercepted (1-3★)",
@@ -1332,8 +1440,11 @@ export async function addQrTrackedLinkAction(
   try {
     await requireAdmin();
     const state = await loadOrSeedQrTrackingFromDb();
+    const cleanSlug = link.slug.trim().replace(/^\/+/, "") || `phl-0${link.storeId}`;
     const newLink: TrackedLink = {
       ...link,
+      label: link.label.trim(),
+      slug: cleanSlug,
       id: `l-${Date.now()}`,
       scans: 0,
       clicks: 0,
@@ -1349,5 +1460,283 @@ export async function addQrTrackedLinkAction(
       success: false,
       error: err instanceof Error ? err.message : "Failed to add tracked link",
     };
+  }
+}
+
+export async function updateQrTrackedLinkAction(
+  linkId: string,
+  updates: Partial<Pick<TrackedLink, "label" | "slug" | "source" | "storeId">>
+): Promise<{ success: boolean; state?: QrTrackingState; error?: string }> {
+  try {
+    await requireAdmin();
+    const state = await loadOrSeedQrTrackingFromDb();
+    state.links = state.links.map((l) => {
+      if (l.id !== linkId) return l;
+      const nextStoreId = updates.storeId ?? l.storeId;
+      const cleanSlug =
+        updates.slug !== undefined
+          ? updates.slug.trim().replace(/^\/+/, "") || `phl-0${nextStoreId}`
+          : l.slug;
+      return {
+        ...l,
+        ...(updates.label !== undefined ? { label: updates.label.trim() || l.label } : {}),
+        slug: cleanSlug,
+        ...(updates.source !== undefined ? { source: updates.source } : {}),
+        storeId: nextStoreId,
+      };
+    });
+    await saveQrTrackingToDb(state);
+    revalidatePath("/admin/reviews");
+    return { success: true, state };
+  } catch (err) {
+    console.error("[updateQrTrackedLinkAction] Error:", err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to update tracked link",
+    };
+  }
+}
+
+export async function deleteQrTrackedLinkAction(
+  linkId: string
+): Promise<{ success: boolean; state?: QrTrackingState; error?: string }> {
+  try {
+    await requireAdmin();
+    const state = await loadOrSeedQrTrackingFromDb();
+    state.links = state.links.filter((l) => l.id !== linkId);
+    await saveQrTrackingToDb(state);
+    revalidatePath("/admin/reviews");
+    return { success: true, state };
+  } catch (err) {
+    console.error("[deleteQrTrackedLinkAction] Error:", err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to delete tracked link",
+    };
+  }
+}
+
+export async function updateQrChannelAction(input: {
+  storeId: number | "all";
+  channelId: TrackingChannelId;
+  handleOrTarget: string;
+  destinationUrl: string;
+}): Promise<{ success: boolean; state?: QrTrackingState; error?: string }> {
+  try {
+    await requireAdmin();
+    const state = await loadOrSeedQrTrackingFromDb();
+    const targetIds = input.storeId === "all" ? [1, 2, 3] : [input.storeId];
+    const cleanUrl = input.destinationUrl.trim();
+    const normalizedUrl =
+      cleanUrl && !/^https?:\/\//i.test(cleanUrl) ? `https://${cleanUrl}` : cleanUrl;
+    const cleanHandle = input.handleOrTarget.trim();
+
+    const nextByStore = { ...state.byStore };
+    for (const sid of targetIds) {
+      const store = nextByStore[sid];
+      if (!store || !store.channels[input.channelId]) continue;
+      const prev = store.channels[input.channelId];
+      nextByStore[sid] = {
+        ...store,
+        channels: {
+          ...store.channels,
+          [input.channelId]: {
+            ...prev,
+            handleOrTarget: cleanHandle || prev.handleOrTarget,
+            destinationUrl: normalizedUrl || prev.destinationUrl,
+          },
+        },
+      };
+    }
+
+    state.byStore = nextByStore;
+    await saveQrTrackingToDb(state);
+    revalidatePath("/admin/reviews");
+    revalidatePath("/review/phl-01");
+    revalidatePath("/review/phl-02");
+    revalidatePath("/review/phl-03");
+    return { success: true, state };
+  } catch (err) {
+    console.error("[updateQrChannelAction] Error:", err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to update channel URL",
+    };
+  }
+}
+
+export async function updateQrCouponAction(
+  couponId: string,
+  updates: Partial<Omit<CouponCode, "id" | "uses">>
+): Promise<{ success: boolean; state?: QrTrackingState; error?: string }> {
+  try {
+    await requireAdmin();
+    const state = await loadOrSeedQrTrackingFromDb();
+    state.coupons = state.coupons.map((c) => {
+      if (c.id !== couponId) return c;
+      return {
+        ...c,
+        ...(updates.code !== undefined ? { code: updates.code.trim().toUpperCase() || c.code } : {}),
+        ...(updates.discount !== undefined ? { discount: updates.discount.trim() || c.discount } : {}),
+        ...(updates.channelId !== undefined ? { channelId: updates.channelId } : {}),
+        ...(updates.storeId !== undefined ? { storeId: updates.storeId } : {}),
+        ...(updates.maxUses !== undefined ? { maxUses: updates.maxUses } : {}),
+        ...(updates.expiresAt !== undefined ? { expiresAt: updates.expiresAt || null } : {}),
+        ...(updates.active !== undefined ? { active: updates.active } : {}),
+      };
+    });
+    await saveQrTrackingToDb(state);
+    revalidatePath("/admin/reviews");
+    revalidatePath("/review/phl-01");
+    revalidatePath("/review/phl-02");
+    revalidatePath("/review/phl-03");
+    return { success: true, state };
+  } catch (err) {
+    console.error("[updateQrCouponAction] Error:", err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to update coupon",
+    };
+  }
+}
+
+export async function deleteQrCouponAction(
+  couponId: string
+): Promise<{ success: boolean; state?: QrTrackingState; error?: string }> {
+  try {
+    await requireAdmin();
+    const state = await loadOrSeedQrTrackingFromDb();
+    state.coupons = state.coupons.filter((c) => c.id !== couponId);
+    await saveQrTrackingToDb(state);
+    revalidatePath("/admin/reviews");
+    return { success: true, state };
+  } catch (err) {
+    console.error("[deleteQrCouponAction] Error:", err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to delete coupon",
+    };
+  }
+}
+
+export async function resetQrDemoStatsAction(
+  storeId?: number
+): Promise<{ success: boolean; state?: QrTrackingState; error?: string }> {
+  try {
+    await requireAdmin();
+    const state = await loadOrSeedQrTrackingFromDb();
+    const targetIds = storeId ? [storeId] : [1, 2, 3];
+    const nextByStore = { ...state.byStore };
+
+    for (const sid of targetIds) {
+      const st = nextByStore[sid];
+      if (!st) continue;
+      const zeroChannels = { ...st.channels };
+      (Object.keys(zeroChannels) as TrackingChannelId[]).forEach((cid) => {
+        zeroChannels[cid] = {
+          ...zeroChannels[cid],
+          clicks: 0,
+          verifiedConversions: 0,
+        };
+      });
+      nextByStore[sid] = {
+        ...st,
+        totalScans: 0,
+        iosScans: 0,
+        androidScans: 0,
+        counterQrScans: 0,
+        smsLinkClicks: 0,
+        shieldIntercepts: 0,
+        channels: zeroChannels,
+      };
+    }
+
+    state.byStore = nextByStore;
+    state.links = state.links.map((l) =>
+      !storeId || l.storeId === storeId ? { ...l, scans: 0, clicks: 0, verified: 0 } : l
+    );
+    state.coupons = state.coupons.map((c) =>
+      !storeId || c.storeId === storeId || c.storeId === "all" ? { ...c, uses: 0 } : c
+    );
+    state.events = storeId ? state.events.filter((e) => e.storeId !== storeId) : [];
+
+    await saveQrTrackingToDb(state);
+    revalidatePath("/admin/reviews");
+    return { success: true, state };
+  } catch (err) {
+    console.error("[resetQrDemoStatsAction] Error:", err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to reset stats",
+    };
+  }
+}
+
+export interface PublicStandeeData {
+  store: {
+    id: number;
+    name: string;
+    address: string;
+    cityStateZip: string;
+    phone: string;
+    gmbUrl: string;
+  };
+  rating: number;
+  reviewsCount: number;
+  channels: Record<TrackingChannelId, ChannelMetric>;
+  coupons: CouponCode[];
+}
+
+export async function getPublicStandeeDataAction(
+  storeId: number
+): Promise<{ success: boolean; data?: PublicStandeeData }> {
+  try {
+    const sid = [1, 2, 3].includes(storeId) ? storeId : 1;
+    const [branchesRes, liveMetrics, qrState] = await Promise.all([
+      getStoreBranchesAction(),
+      getLiveStoreMetricsById(),
+      loadOrSeedQrTrackingFromDb(),
+    ]);
+
+    const fallbackBranch = STORES.find((s) => s.id === sid) ?? STORES[0];
+    const dbBranch =
+      branchesRes.success && branchesRes.data && branchesRes.data.length > 0
+        ? branchesRes.data.find((b) => b.id === sid) || branchesRes.data[sid - 1]
+        : null;
+
+    const metrics = liveMetrics[sid] ?? STORE_GOOGLE_BASELINES[sid] ?? STORE_GOOGLE_BASELINES[1];
+    const storeQr = qrState.byStore[sid] ?? qrState.byStore[1] ?? DEFAULT_STORE_QR_ANALYTICS[sid];
+    const todayIso = new Date().toISOString().slice(0, 10);
+
+    const activeCoupons = qrState.coupons.filter(
+      (c) =>
+        c.active &&
+        (c.storeId === sid || c.storeId === "all") &&
+        (!c.expiresAt || c.expiresAt >= todayIso)
+    );
+
+    return {
+      success: true,
+      data: {
+        store: {
+          id: sid,
+          name: dbBranch?.name || fallbackBranch.name,
+          address: dbBranch?.address || fallbackBranch.address,
+          cityStateZip: dbBranch?.cityStateZip || fallbackBranch.cityStateZip,
+          phone: dbBranch?.phone || fallbackBranch.phone,
+          gmbUrl:
+            (dbBranch?.gmbUrl && !dbBranch.gmbUrl.includes("15243892090")
+              ? dbBranch.gmbUrl
+              : metrics.gmbUrl) || fallbackBranch.gmbUrl,
+        },
+        rating: metrics.rating,
+        reviewsCount: metrics.reviewsCount,
+        channels: storeQr.channels,
+        coupons: activeCoupons,
+      },
+    };
+  } catch (err) {
+    console.error("[getPublicStandeeDataAction] Error:", err);
+    return { success: false };
   }
 }
