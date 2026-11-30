@@ -90,8 +90,7 @@ export default function MediaManagementPage() {
       if (res.ok) {
         const data = await res.json();
         if (data.item) {
-          const updated = [data.item, ...items];
-          setItems(updated);
+          setItems((prev) => [data.item, ...prev]);
         }
       } else {
         const data = await res.json().catch(() => ({}));
@@ -102,6 +101,7 @@ export default function MediaManagementPage() {
       setUploadError(err instanceof Error ? err.message : "Upload failed.");
     } finally {
       setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
 

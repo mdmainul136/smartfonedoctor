@@ -12,8 +12,12 @@ import { MediaItem, INITIAL_MEDIA_LIBRARY } from "@/lib/mediaData";
  * database (taxonomy_store row "media-library"); uploaded files go to /public/uploads.
  */
 
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
 const UPLOADS_DIR = path.join(process.cwd(), "public", "uploads");
 const STORE_ID = "media-library";
+const BLOB_PREFIX = "media-blob:";
 const MAX_BYTES = 10 * 1024 * 1024;
 // Raster images only: SVG can carry scripts, HTML/JS must never be served from our domain.
 const ALLOWED: Record<string, string> = {
@@ -52,7 +56,10 @@ async function writeLibrary(items: MediaItem[]) {
 export async function GET() {
   if (!(await getCurrentAdminAction())) return unauthorized();
   try {
-    return NextResponse.json({ success: true, items: await readLibrary() });
+    return NextResponse.json(
+      { success: true, items: await readLibrary() },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (error) {
     console.error("Failed to read media library:", error);
     return NextResponse.json({ success: false, items: INITIAL_MEDIA_LIBRARY, error: "Could not load the media library" }, { status: 500 });
@@ -88,9 +95,33 @@ export async function POST(req: NextRequest) {
         .replace(/^-|-$/g, "")
         .slice(0, 40) || "image";
     const uniqueName = `${Date.now()}-${baseName}${ext}`;
-    await fs.mkdir(UPLOADS_DIR, { recursive: true });
     const fileData = new Uint8Array(await file.arrayBuffer());
-    await fs.writeFile(path.join(UPLOADS_DIR, uniqueName), fileData);
+
+    // 1. Persist binary in PostgreSQL so uploads survive Docker rebuilds & scale across replicas.
+    await prisma.taxonomyStore.upsert({
+      where: { id: `${BLOB_PREFIX}${uniqueName}` },
+      update: {
+        data: {
+          mimeType: file.type,
+          base64: Buffer.from(fileData).toString("base64"),
+        } as unknown as Prisma.InputJsonValue,
+      },
+      create: {
+        id: `${BLOB_PREFIX}${uniqueName}`,
+        data: {
+          mimeType: file.type,
+          base64: Buffer.from(fileData).toString("base64"),
+        } as unknown as Prisma.InputJsonValue,
+      },
+    });
+
+    // 2. Also write to local disk cache (best-effort; served dynamically by /uploads/[filename]).
+    try {
+      await fs.mkdir(UPLOADS_DIR, { recursive: true });
+      await fs.writeFile(path.join(UPLOADS_DIR, uniqueName), fileData);
+    } catch (fsErr) {
+      console.warn("Local disk cache write skipped (DB blob saved):", fsErr);
+    }
 
     const newItem: MediaItem = {
       id: `media-upload-${Date.now()}`,
@@ -136,10 +167,14 @@ export async function DELETE(req: NextRequest) {
     const items = await readLibrary();
     const item = items.find((it) => it.id === id);
     if (!item) return NextResponse.json({ success: false, error: "Image not found" }, { status: 404 });
-    // Only uploaded files are deleted from disk; the name comes from our own list, never the request.
+    // Only uploaded files are deleted from disk & DB blob store; the name comes from our own list.
     if (item.url.startsWith("/uploads/")) {
+      const safeName = path.basename(item.filename);
+      await prisma.taxonomyStore
+        .deleteMany({ where: { id: `${BLOB_PREFIX}${safeName}` } })
+        .catch(() => {});
       try {
-        await fs.unlink(path.join(UPLOADS_DIR, path.basename(item.filename)));
+        await fs.unlink(path.join(UPLOADS_DIR, safeName));
       } catch {
         /* file already gone */
       }
