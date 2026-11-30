@@ -69,7 +69,8 @@ export function typeOfPath(path: string): ThemeType | null {
 
 /** The record data the page at `path` is rendered with (what its route passes), or null. */
 export async function routeDataForPath(path: string): Promise<RouteData | null> {
-  if (path === LOCATIONS_PATH) return { type: "locations", data: { stores: (await getLocationStores()).mapStores } };
+  if (path === LOCATIONS_PATH || path === "/locations")
+    return { type: "locations", data: { stores: (await getLocationStores()).mapStores } };
   const type = typeOfPath(path);
   const parts = path.replace(/^\/+|\/+$/g, "").split("/");
   if (type === "blog-post") {

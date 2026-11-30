@@ -62,7 +62,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const skip = new Set<string>([
       ...redirectRules.map((r) => r.sourceUrl),
       "/track",
-      "/locations",
       "/repairs/iphone",
       "/repairs/ipad",
       "/repairs/mac",
@@ -72,7 +71,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     // 1. Core pages that are always there.
     add("/", 1.0, "daily");
-    for (const p of ["/repairs", "/schedule-repair"]) add(p, 0.9, "weekly");
+    for (const p of ["/repairs", "/locations", "/schedule-repair"]) add(p, 0.9, "weekly");
     add("/blog", 0.8, "daily");
     for (const path of [
       "/repair-status",

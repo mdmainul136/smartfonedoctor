@@ -8,6 +8,7 @@ import { getStoreBranchesAction } from "@/actions/settings";
 import { resolveDevice } from "@/lib/pSeoEngine";
 import { getRepairCatalog } from "@/lib/repairCatalog";
 import { buildSocialMetadata } from "@/lib/seoSocial";
+import { withCmsMetadata } from "@/lib/cmsMetadata";
 
 interface PageProps {
   searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -51,7 +52,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   const defaultTitle = "Schedule a Repair | SmartFoneDoctor Philadelphia";
   const defaultDesc =
     "Schedule your phone, tablet, computer, or gaming console repair online. Instant quote, certified technicians, and reserved bench time at our Philadelphia locations.";
-  return {
+  return withCmsMetadata("schedule-repair", {
     title: brandTitle(defaultTitle),
     description: defaultDesc,
     alternates: {
@@ -63,7 +64,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
       url: "/schedule-repair",
       type: "website",
     }),
-  };
+  });
 }
 
 export default async function ScheduleRepairPage({ searchParams }: PageProps) {

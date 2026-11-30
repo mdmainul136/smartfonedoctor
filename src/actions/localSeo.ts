@@ -637,6 +637,7 @@ export async function updateGmbProfileAction(input: UpdateGmbProfileInput): Prom
 
     revalidatePath("/admin/local-seo");
     revalidatePath("/");
+    revalidatePath("/locations");
     revalidatePath("/locations/i/book-repair");
     revalidatePath("/about");
     revalidatePath("/review");

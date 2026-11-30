@@ -679,6 +679,7 @@ export async function triggerApiPullAction(connectorId: string): Promise<{
             "https://business.google.com"
           );
           revalidatePath("/");
+          revalidatePath("/locations");
           revalidatePath("/locations/i/book-repair");
           revalidatePath("/about");
           revalidatePath("/review");
