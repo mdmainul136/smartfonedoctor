@@ -4,6 +4,7 @@ import { getCmsPage } from "@/actions/cmsPages";
 import { getPublicFeaturedReviewsAction } from "@/actions/reviews";
 import type { ReviewContent } from "@/components/home/sectionContent";
 import HomePageClient from "@/components/site/HomePageClient";
+import { getLocationStores } from "@/lib/locationStores";
 import prisma from "@/lib/prisma";
 import { normalizeTwitterHandle } from "@/lib/siteBrand";
 
@@ -96,9 +97,10 @@ export async function generateMetadata(): Promise<Metadata> {
  * Ensures zero Layout Shift (CLS) and zero FOUC for both Puck designs and custom layouts.
  */
 export default async function HomePage() {
-  const [page, featuredReviews] = await Promise.all([
+  const [page, featuredReviews, locationData] = await Promise.all([
     getCmsPage("/"),
     getPublicFeaturedReviewsAction(),
+    getLocationStores(),
   ]);
 
   const initialReviews: ReviewContent[] = featuredReviews.map((r) => ({
@@ -110,5 +112,11 @@ export default async function HomePage() {
   }));
 
   // Widget Design styles are rendered next to each widget (styleRender.tsx).
-  return <HomePageClient initialPage={page} initialReviews={initialReviews} />;
+  return (
+    <HomePageClient
+      initialPage={page}
+      initialReviews={initialReviews}
+      initialStores={locationData.mapStores}
+    />
+  );
 }

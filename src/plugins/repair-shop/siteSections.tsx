@@ -2,6 +2,8 @@
 
 import dynamic from "next/dynamic";
 import type { HostSection } from "@/puck/host";
+import type { MapStore } from "@/components/locator/InteractiveMap";
+import { useRouteData } from "@/components/site/RouteDataContext";
 import { createImagePickerField } from "@/puck/fields/ImagePickerField";
 import { HERO_DEFAULTS } from "@/components/home/heroContent";
 import { WARRANTY_DEFAULTS } from "@/components/site/warrantyContent";
@@ -44,11 +46,13 @@ const Warranty = dynamic(() => import("@/components/site/WarrantySection").then(
 const LocationsFinder = dynamic(() => import("@/components/locator/LocationsSection").then((m) => m.LocationsSection));
 
 function HomeStoreFinder(props: StoreFinderProps) {
+  const homeData = useRouteData<{ stores?: MapStore[] }>("home");
   return (
     <div id="locations">
       <StoreLocator
         isHomePage={true}
         showBreadcrumbs={false}
+        initialStores={homeData?.stores}
         title={pickText(props.title, STORE_FINDER_DEFAULTS.title)}
         subtitle={pickText(props.subtitle, STORE_FINDER_DEFAULTS.subtitle)}
       />

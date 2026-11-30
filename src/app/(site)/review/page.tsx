@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import Footer from "@/components/layout/Footer";
 import { STORES, StoreLocation } from "@/lib/stores";
+import { getLiveStoreMetricsById } from "@/lib/locationStores";
 import {
   JsonLd,
   buildBreadcrumbSchema,
@@ -58,7 +59,7 @@ const STORE_HIGHLIGHTS: Record<
 > = {
   1: {
     rating: "4.9",
-    reviewsCount: 260,
+    reviewsCount: 60,
     badge: "West Philadelphia Flagship HQ",
     description:
       "Right off the Market-Frankford 52nd St Station. Full micro-soldering lab, laser back glass station, and high-volume same-day bench.",
@@ -69,8 +70,8 @@ const STORE_HIGHLIGHTS: Record<
     ],
   },
   2: {
-    rating: "4.9",
-    reviewsCount: 95,
+    rating: "5.0",
+    reviewsCount: 13,
     badge: "University City Tech Hub",
     description:
       "Serving Penn and Drexel students, healthcare professionals, and West Philly residents with express 20-minute screen & battery fixes.",
@@ -81,8 +82,8 @@ const STORE_HIGHLIGHTS: Record<
     ],
   },
   3: {
-    rating: "4.8",
-    reviewsCount: 65,
+    rating: "4.3",
+    reviewsCount: 35,
     badge: "Lancaster Express Branch",
     description:
       "Express intake bench specializing in rapid walk-in charging dock replacements, water damage ultrasonic recovery, and accessories.",
@@ -95,10 +96,11 @@ const STORE_HIGHLIGHTS: Record<
 };
 
 export default async function ReviewHubPage() {
-  const [cmsPage, branchesRes, featuredReviews] = await Promise.all([
+  const [cmsPage, branchesRes, featuredReviews, liveMetrics] = await Promise.all([
     getCmsPage("review"),
     getStoreBranchesAction(),
     getPublicFeaturedReviewsAction(),
+    getLiveStoreMetricsById(),
   ]);
   const stores: StoreLocation[] = (branchesRes.success && branchesRes.data && branchesRes.data.length > 0)
     ? branchesRes.data.map((b, idx) => ({
@@ -209,9 +211,10 @@ export default async function ReviewHubPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {stores.map((store) => {
               const slug = STORE_SLUG_MAP[store.id] || `phl-0${store.id}`;
-              const highlight = STORE_HIGHLIGHTS[store.id] || {
+              const live = liveMetrics[store.id];
+              const baseHighlight = STORE_HIGHLIGHTS[store.id] || {
                 rating: "4.9",
-                reviewsCount: 150,
+                reviewsCount: 60,
                 badge: store.type || "Philadelphia Store Branch",
                 description:
                   "Full service device repair bench with certified technician and same-day turnaround.",
@@ -220,6 +223,11 @@ export default async function ReviewHubPage() {
                   "Battery Replacement",
                   "Charging Port Fix",
                 ],
+              };
+              const highlight = {
+                ...baseHighlight,
+                rating: live ? live.rating.toFixed(1) : baseHighlight.rating,
+                reviewsCount: live ? live.reviewsCount : baseHighlight.reviewsCount,
               };
 
               return (

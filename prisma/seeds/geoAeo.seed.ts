@@ -205,7 +205,7 @@ export async function seedGeoAeo() {
       wikidataId: null,
       googleKnowledgeGraphId: null,
       sameAsUrls: [
-        "https://maps.google.com/?cid=15243892090",
+        "https://maps.google.com/?cid=1224574144326701657",
         "https://www.yelp.com/biz/smart-fone-doctor-philadelphia",
         "https://www.bbb.org/us/pa/philadelphia/profile/cell-phone-repair/smartfonedoctor",
         "https://facebook.com/smartfonedoctorphilly",

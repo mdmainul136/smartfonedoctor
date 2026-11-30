@@ -6,6 +6,8 @@
 
 import dynamic from "next/dynamic";
 import type { HostSection } from "@/puck/host";
+import type { MapStore } from "@/components/locator/InteractiveMap";
+import { useRouteData } from "@/components/site/RouteDataContext";
 import { HERO_DEFAULTS } from "@/components/home/heroContent";
 import { WARRANTY_DEFAULTS } from "@/components/site/warrantyContent";
 import { BENEFITS_DEFAULTS, COMMON_ISSUES_DEFAULTS, FAQ_DEFAULTS, GUARANTEES_DEFAULTS, GUIDES_DEFAULTS, REVIEWS_DEFAULTS, STORE_FINDER_DEFAULTS, WISE_DEFAULTS, pickText, type StoreFinderProps } from "@/components/home/sectionContent";
@@ -32,8 +34,11 @@ const CommonIssueArticle = dynamic(() => import("@/components/repairs/CommonIssu
 const Warranty = dynamic(() => import("@/components/site/WarrantySection").then((m) => m.WarrantySection));
 const LocationsFinder = dynamic(() => import("@/components/locator/LocationsSection").then((m) => m.LocationsSection));
 function HomeStoreFinder(props: StoreFinderProps) {
+    const homeData = useRouteData<{
+        stores?: MapStore[];
+    }>("home");
     return (<div id="locations">
-      <StoreLocator isHomePage={true} showBreadcrumbs={false} title={pickText(props.title, STORE_FINDER_DEFAULTS.title)} subtitle={pickText(props.subtitle, STORE_FINDER_DEFAULTS.subtitle)}/>
+      <StoreLocator isHomePage={true} showBreadcrumbs={false} initialStores={homeData?.stores} title={pickText(props.title, STORE_FINDER_DEFAULTS.title)} subtitle={pickText(props.subtitle, STORE_FINDER_DEFAULTS.subtitle)}/>
     </div>);
 }
 /** Section id → label shown in the builder, the component, and its editable fields. */

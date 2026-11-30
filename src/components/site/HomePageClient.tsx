@@ -5,6 +5,7 @@ import Footer from "@/components/layout/Footer";
 import { Benefits } from "@/components/home/Benefits";
 import { CommonIssues } from "@/components/home/CommonIssues";
 import { StoreLocator } from "@/components/locator/StoreLocator";
+import type { MapStore } from "@/components/locator/InteractiveMap";
 import { WiseCertification } from "@/components/home/WiseCertification";
 import { ReviewsSection } from "@/components/home/ReviewsSection";
 import { GuaranteesBento } from "@/components/home/GuaranteesBento";
@@ -19,9 +20,14 @@ import type { CMSPage } from "@/lib/cmsData";
 export interface HomePageClientProps {
   initialPage?: CMSPage | null;
   initialReviews?: ReviewContent[];
+  initialStores?: MapStore[];
 }
 
-export default function HomePageClient({ initialPage, initialReviews }: HomePageClientProps) {
+export default function HomePageClient({
+  initialPage,
+  initialReviews,
+  initialStores,
+}: HomePageClientProps) {
   const webSiteSchema = buildWebSiteSchema();
 
   // FAQ schema must match the questions visitors see. With the builder layout
@@ -56,7 +62,12 @@ export default function HomePageClient({ initialPage, initialReviews }: HomePage
       {faqSchema && <JsonLd data={faqSchema} />}
 
       {/* CMS Dynamic Section Renderer with SSR fallback */}
-      <RouteDataProvider value={{ type: "home", data: { featuredReviews: initialReviews ?? [] } }}>
+      <RouteDataProvider
+        value={{
+          type: "home",
+          data: { featuredReviews: initialReviews ?? [], stores: initialStores ?? [] },
+        }}
+      >
       <CMSSectionRenderer slug="home" initialPage={initialPage} fallbackHero={<HeroSection />}>
         {/* 1. Hero Section */}
         <HeroSection />
@@ -75,6 +86,7 @@ export default function HomePageClient({ initialPage, initialReviews }: HomePage
           <StoreLocator
             isHomePage={true}
             showBreadcrumbs={false}
+            initialStores={initialStores}
             title="Find Your Nearest SmartFoneDoctor Store"
             subtitle="Walk in anytime or choose your store below to book your repair. 3 convenient Google-verified repair locations across Philadelphia."
           />

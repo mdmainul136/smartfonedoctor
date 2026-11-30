@@ -16,7 +16,7 @@ model GmbProfile {
   directions       Int       @default(178)
   websiteClicks    Int       @default(145)
   messages         Int       @default(34)
-  reviewsCount     Int       @default(1520)
+  reviewsCount     Int       @default(60)
   unrepliedReviews Int       @default(3)
   rating           Decimal   @default(4.9) @db.Decimal
   posts            GmbPost[]

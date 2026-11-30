@@ -41,49 +41,58 @@ const SEED_PROFILES = [
   {
     storeCode: "nd_st",
     storeName: "SmartFoneDoctor - 33 S 52nd St (West Philly)",
-    googlePlaceId: "ChIJW8Z16eTGxokR4k5Y2L7fK8k",
-    googleCid: "15243892090",
+    googlePlaceId: null as string | null,
+    googleCid: "1224574144326701657" as string | null,
     impressions: 3840,
     profileViews: 612,
     calls: 214,
     directions: 178,
     websiteClicks: 145,
     messages: 34,
-    reviewsCount: 50,
+    reviewsCount: 60,
     unrepliedReviews: 3,
-    rating: 4.8,
+    rating: 4.9,
   },
   {
     storeCode: "lancaster_4016",
     storeName: "SmartFoneDoctor - 4016 Lancaster Ave (University City)",
-    googlePlaceId: "ChIJL5Y98_TGxokRv0y2Z58_b20",
-    googleCid: "14839201923",
+    googlePlaceId: null as string | null,
+    googleCid: null as string | null,
     impressions: 2210,
     profileViews: 340,
     calls: 143,
     directions: 97,
     websiteClicks: 88,
     messages: 19,
-    reviewsCount: 89,
+    reviewsCount: 13,
     unrepliedReviews: 2,
-    rating: 4.6,
+    rating: 5.0,
   },
   {
     storeCode: "lancaster_4060",
     storeName: "SmartFoneDoctor - 4060 Lancaster Ave (Lancaster Express)",
-    googlePlaceId: "ChIJK2910_TGxokRb91280_4910",
-    googleCid: "13902910291",
+    googlePlaceId: null as string | null,
+    googleCid: null as string | null,
     impressions: 1760,
     profileViews: 265,
     calls: 98,
     directions: 74,
     websiteClicks: 64,
     messages: 12,
-    reviewsCount: 61,
+    reviewsCount: 35,
     unrepliedReviews: 1,
-    rating: 4.5,
+    rating: 4.3,
   },
 ];
+
+const LEGACY_PLACEHOLDER_SEEDS: Record<
+  string,
+  { rating: number; reviewsCount: number; cid: string }
+> = {
+  nd_st: { rating: 4.8, reviewsCount: 50, cid: "15243892090" },
+  lancaster_4016: { rating: 4.6, reviewsCount: 89, cid: "14839201923" },
+  lancaster_4060: { rating: 4.5, reviewsCount: 61, cid: "13902910291" },
+};
 
 const SEED_POSTS = [
   {
@@ -176,6 +185,40 @@ async function ensureGmbSeedData() {
           },
         });
       }
+    }
+    return;
+  }
+
+  // Auto-heal untouched legacy placeholder seed rows (fake TGxokR Place IDs, old CID 15243892090,
+  // and old 50/89/61 seed counts) without ever overwriting real live API pulls or admin edits.
+  const existing = await prisma.gmbProfile.findMany();
+  for (const row of existing) {
+    const seed = SEED_PROFILES.find((s) => s.storeCode === row.storeCode);
+    const legacy = LEGACY_PLACEHOLDER_SEEDS[row.storeCode];
+    if (!seed || !legacy) continue;
+
+    const hasFakePlaceId =
+      Boolean(row.googlePlaceId) &&
+      (row.googlePlaceId!.includes("TGxokR") || row.googlePlaceId!.startsWith("ChIJ_sfd_"));
+    const hasFakeCid = row.googleCid === legacy.cid;
+    const isUntouchedLegacyCount =
+      hasFakePlaceId &&
+      row.reviewsCount === legacy.reviewsCount &&
+      Math.abs(Number(row.rating) - legacy.rating) < 0.01;
+
+    if (hasFakePlaceId || hasFakeCid || isUntouchedLegacyCount) {
+      await prisma.gmbProfile
+        .update({
+          where: { id: row.id },
+          data: {
+            ...(hasFakePlaceId ? { googlePlaceId: null } : {}),
+            ...(hasFakeCid ? { googleCid: seed.googleCid } : {}),
+            ...(isUntouchedLegacyCount
+              ? { reviewsCount: seed.reviewsCount, rating: seed.rating }
+              : {}),
+          },
+        })
+        .catch(() => {});
     }
   }
 }
@@ -594,6 +637,9 @@ export async function updateGmbProfileAction(input: UpdateGmbProfileInput): Prom
 
     revalidatePath("/admin/local-seo");
     revalidatePath("/");
+    revalidatePath("/locations/i/book-repair");
+    revalidatePath("/about");
+    revalidatePath("/review");
     return { success: true };
   } catch (err: unknown) {
     console.error("Failed to update GMB profile:", err);

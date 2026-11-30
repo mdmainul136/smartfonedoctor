@@ -66,8 +66,8 @@ function createTeardropPin(L: any, store: MapStore, isSelected: boolean) {
 
 // Pixel-Perfect Google My Business (GMB) Card HTML
 function createGmbPopupHtml(store: MapStore) {
-  const reviews = store.gmbReviewsCount || 1000;
-  const rating = store.gmbRating || 4.9;
+  const reviews = store.gmbReviewsCount ?? 0;
+  const rating = store.gmbRating ?? 4.9;
   const gmbLink =
     store.gmbUrl ||
     `https://maps.google.com/?q=${encodeURIComponent(

@@ -120,7 +120,12 @@ export async function fetchGooglePlaceLive(
 
     let matchedPlace: GooglePlaceNew | null = null;
 
-    if (existingPlaceId && existingPlaceId.length > 20 && !existingPlaceId.includes("TGxokR")) {
+    if (
+      existingPlaceId &&
+      existingPlaceId.length > 20 &&
+      !existingPlaceId.includes("TGxokR") &&
+      !existingPlaceId.startsWith("ChIJ_sfd_")
+    ) {
       const detailRes = await fetch(
         `https://places.googleapis.com/v1/places/${encodeURIComponent(existingPlaceId)}`,
         {

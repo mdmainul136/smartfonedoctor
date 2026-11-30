@@ -2,6 +2,16 @@ import prisma from "@/lib/prisma";
 import { getGeoStoreByCode } from "@/lib/geoPages";
 import { twitterHandleToUrl } from "@/lib/siteBrand";
 
+const CANONICAL_52ND_MAPS_URL = "https://maps.google.com/?cid=1224574144326701657";
+const LEGACY_FAKE_CID = "15243892090";
+
+function normalizeMapsUrl(url?: string | null): string | undefined {
+  const clean = (url ?? "").trim();
+  if (!clean) return undefined;
+  if (clean.includes(LEGACY_FAKE_CID)) return CANONICAL_52ND_MAPS_URL;
+  return clean;
+}
+
 function toAbsoluteImageUrl(siteUrl: string, raw?: string | null): string {
   const clean = (raw ?? "").trim();
   if (!clean) return `${siteUrl}/logo-png.jpg`;
@@ -50,7 +60,10 @@ export default async function GmbSchemaJsonLd() {
           latitude: geo?.latitude ?? 39.9576,
           longitude: geo?.longitude ?? -75.2268,
         },
-        hasMap: loc.google_maps_url || geo?.gmbUrl || "https://maps.google.com/?cid=15243892090",
+        hasMap:
+          normalizeMapsUrl(loc.google_maps_url) ||
+          normalizeMapsUrl(geo?.gmbUrl) ||
+          CANONICAL_52ND_MAPS_URL,
         openingHoursSpecification: [
           {
             "@type": "OpeningHoursSpecification",
@@ -64,23 +77,25 @@ export default async function GmbSchemaJsonLd() {
 
     const baseSameAs = (
       entity?.sameAsUrls || [
-        "https://maps.google.com/?cid=15243892090",
+        CANONICAL_52ND_MAPS_URL,
         "https://www.yelp.com/biz/smart-fone-doctor-philadelphia",
         "https://www.bbb.org/us/pa/philadelphia/profile/cell-phone-repair/smartfonedoctor",
         "https://facebook.com/smartfonedoctorphilly",
       ]
-    ).filter((u) => !u.includes("wikidata.org/wiki/Q115862892"));
+    )
+      .map((u) => (u.includes(LEGACY_FAKE_CID) ? CANONICAL_52ND_MAPS_URL : u))
+      .filter((u) => !u.includes("wikidata.org/wiki/Q115862892"));
 
     const socialSameAs = [
       settings?.facebookUrl?.trim(),
       settings?.instagramUrl?.trim(),
       settings?.youtubeUrl?.trim(),
       twitterHandleToUrl(settings?.twitterHandle),
-      settings?.gmbUrl?.trim(),
+      normalizeMapsUrl(settings?.gmbUrl),
     ].filter(Boolean) as string[];
 
     const filteredSameAs = Array.from(new Set([...baseSameAs, ...socialSameAs]));
-    const mainMapUrl = settings?.gmbUrl?.trim() || "https://maps.google.com/?cid=15243892090";
+    const mainMapUrl = normalizeMapsUrl(settings?.gmbUrl) || CANONICAL_52ND_MAPS_URL;
     const mainPhone = settings?.contactPhone?.trim() || "+1-215-598-2090";
 
     const hqZipMatch = settings?.cityStateZip?.match(/\b\d{5}\b/);
