@@ -28,10 +28,17 @@ async function readOrSeed<T>(id: string, seed: T[]): Promise<T[]> {
  */
 export const getRepairCatalog = cache(async (): Promise<RepairCatalog> => {
   try {
-    const [devices, issues] = await Promise.all([
+    const [rawDevices, issues] = await Promise.all([
       readOrSeed<PSeoDevice>(CATALOG_DEVICES_ID, CODE_CATALOG.devices),
       readOrSeed<PSeoIssue>(CATALOG_REPAIRS_ID, CODE_CATALOG.issues),
     ]);
+    // Backfill built-in Fall 2026 per-device pricing onto legacy DB device rows that don't have issuePricing yet.
+    const builtInBySlug = new Map(CODE_CATALOG.devices.map((d) => [d.slug, d]));
+    const devices = rawDevices.map((d) => {
+      if (d.issuePricing && Object.keys(d.issuePricing).length > 0) return d;
+      const seed = builtInBySlug.get(d.slug);
+      return seed?.issuePricing ? { ...d, issuePricing: seed.issuePricing } : d;
+    });
     return { devices, issues };
   } catch (err) {
     console.error("[getRepairCatalog] using built-in catalog:", err);

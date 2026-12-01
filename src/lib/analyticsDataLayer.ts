@@ -305,7 +305,7 @@ export function trackRepairStatusLookup(input: {
 export function trackRepairTierSelect(input: {
   device: string;
   issue: string;
-  tier: "aftermarket" | "oem";
+  tier: "aftermarket" | "middle" | "oem";
   price: number;
 }): void {
   pushDataLayerEvent("select_repair_tier", {

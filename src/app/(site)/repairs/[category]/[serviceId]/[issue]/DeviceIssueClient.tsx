@@ -33,15 +33,39 @@ interface Props {
 export default function DeviceIssueClient({ data }: Props) {
   const { device, issue, pricing, siblingRepairs, siblingDevices, relatedBlogGuides, neighborhoods, answerCapsule } = data;
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [selectedTier, setSelectedTier] = useState<"aftermarket" | "oem">("aftermarket");
+  const tiers = pricing.tiers && pricing.tiers.length > 0
+    ? pricing.tiers
+    : pricing.callForQuote
+    ? []
+    : [
+        {
+          id: "aftermarket" as const,
+          label: "Standard Quality",
+          subtitle: "OEM-grade replacement part · 90-day warranty",
+          price: pricing.aftermarket,
+          warranty: "90-Day Warranty",
+        },
+        {
+          id: "oem" as const,
+          label: "OEM Original",
+          subtitle: "Original manufacturer assembly · 90-day warranty",
+          price: pricing.oem,
+          warranty: "90-Day Warranty",
+        },
+      ];
+  const isCallForQuote = Boolean(pricing.callForQuote) || tiers.length === 0;
+  const [selectedTier, setSelectedTier] = useState<"aftermarket" | "middle" | "oem">(
+    tiers[0]?.id ?? "aftermarket"
+  );
+  const activeTier = tiers.find((t) => t.id === selectedTier) ?? tiers[0];
 
-  const handleSelectTier = (tier: "aftermarket" | "oem") => {
+  const handleSelectTier = (tier: "aftermarket" | "middle" | "oem", price: number) => {
     setSelectedTier(tier);
     trackRepairTierSelect({
       device: device.name,
       issue: issue.shortName,
       tier,
-      price: tier === "oem" ? pricing.oem : pricing.aftermarket,
+      price,
     });
   };
 
@@ -129,12 +153,23 @@ export default function DeviceIssueClient({ data }: Props) {
                   <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block">
                     Estimated Cost
                   </span>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-2xl sm:text-3xl font-black text-gray-900">
-                      ${pricing.aftermarket}
-                    </span>
-                    <span className="text-xs text-gray-500">starting price</span>
-                  </div>
+                  {isCallForQuote ? (
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-xl sm:text-2xl font-black text-gray-900">
+                        Call for Quote
+                      </span>
+                      <span className="text-xs text-gray-500">free diagnostic</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-2xl sm:text-3xl font-black text-gray-900">
+                        ${pricing.aftermarket}
+                      </span>
+                      <span className="text-xs text-gray-500">
+                        {tiers.length > 1 ? "starting price" : "installed"}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="h-10 w-px bg-gray-200 hidden sm:block" />
@@ -277,7 +312,9 @@ export default function DeviceIssueClient({ data }: Props) {
                         Pricing Tiers
                       </th>
                       <td className="py-3 px-6 text-xs sm:text-sm text-gray-900 border-b border-gray-100 font-medium">
-                        Standard Grade: ${pricing.aftermarket} | OEM Original: ${pricing.oem}
+                        {isCallForQuote
+                          ? "Call (215) 598-2090 for an instant parts & labor quote"
+                          : tiers.map((t) => `${t.label}: $${t.price}`).join(" | ")}
                       </td>
                     </tr>
                     <tr className="bg-gray-50/60">
@@ -333,111 +370,127 @@ export default function DeviceIssueClient({ data }: Props) {
               </div>
             </section>
 
-            {/* B. Transparent Dual-Tier Pricing Comparison */}
+            {/* B. Transparent 1-to-3 Tier Pricing Comparison (or Call for Quote) */}
             <section className="bg-white rounded-2xl border border-gray-200 p-6 sm:p-8 shadow-xs space-y-6">
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-widest text-sfd-teal block mb-1">
                   Fair &amp; Transparent Upfront Pricing
                 </span>
                 <h2 className="text-lg sm:text-xl font-bold text-gray-900">
-                  Choose Your Preferred Component Tier
+                  {isCallForQuote
+                    ? "Parts-Dependent Pricing — Free In-Store Quote"
+                    : tiers.length === 1
+                    ? "Upfront Installed Repair Pricing"
+                    : "Choose Your Preferred Component Tier"}
                 </h2>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                
-                {/* Tier 1: Premium Aftermarket */}
-                <div
-                  onClick={() => handleSelectTier("aftermarket")}
-                  className={`p-5 rounded-2xl border-2 transition-all cursor-pointer relative ${
-                    selectedTier === "aftermarket"
-                      ? "border-sfd-teal bg-sfd-teal/5 shadow-sm"
-                      : "border-gray-200 hover:border-gray-300 bg-white"
-                  }`}
-                >
-                  <div className="flex justify-between items-start mb-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-gray-500">
-                      Standard Quality
-                    </span>
-                    <span className="text-xl font-black text-gray-900">
-                      ${pricing.aftermarket}
-                    </span>
+              {isCallForQuote ? (
+                <div className="p-6 rounded-2xl border border-gray-200 bg-gray-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <h3 className="text-base font-bold text-gray-900">
+                      Custom Part Quote for {device.name} {issue.shortName}
+                    </h3>
+                    <p className="text-xs text-gray-600 leading-relaxed max-w-xl">
+                      Part availability and supplier costs vary for this repair. Call our West Philly bench or walk in for a free diagnostic and exact same-day quote before any work begins.
+                    </p>
                   </div>
-                  <h3 className="text-sm font-bold text-gray-900 mb-2">
-                    Premium Aftermarket Grade
-                  </h3>
-                  <p className="text-xs text-gray-500 mb-4 leading-relaxed">
-                    High quality replacement built to matching OEM specifications. Perfect balance of durability and value.
-                  </p>
-                  <ul className="text-xs space-y-2 text-gray-700">
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-sfd-teal" />
-                      Full touchscreen response &amp; clarity
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-sfd-teal" />
-                      90-Day Parts &amp; Labor Warranty
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-sfd-teal" />
-                      Same-day 30-min turnaround
-                    </li>
-                  </ul>
+                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <a
+                      href="tel:+12155982090"
+                      className="px-5 py-2.5 rounded-full bg-sfd-teal hover:bg-sfd-tealDark text-white text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5"
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                      <span>Call (215) 598-2090</span>
+                    </a>
+                    <Link
+                      href={`/schedule-repair?device=${encodeURIComponent(device.name)}&issue=${encodeURIComponent(issue.shortName)}`}
+                      className="px-5 py-2.5 rounded-full bg-[#1d1c1a] hover:bg-black text-white text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5"
+                    >
+                      <span>Request Quote</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
                 </div>
-
-                {/* Tier 2: OEM Original */}
-                <div
-                  onClick={() => handleSelectTier("oem")}
-                  className={`p-5 rounded-2xl border-2 transition-all cursor-pointer relative ${
-                    selectedTier === "oem"
-                      ? "border-sfd-teal bg-sfd-teal/5 shadow-sm"
-                      : "border-gray-200 hover:border-gray-300 bg-white"
-                  }`}
-                >
-                  <div className="absolute -top-2.5 right-4 bg-sfd-teal text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-xs">
-                    Original Spec
+              ) : (
+                <>
+                  <div
+                    className={`grid grid-cols-1 gap-4 ${
+                      tiers.length >= 3
+                        ? "sm:grid-cols-3"
+                        : tiers.length === 2
+                        ? "sm:grid-cols-2"
+                        : "max-w-md"
+                    }`}
+                  >
+                    {tiers.map((tier) => {
+                      const isSelected = activeTier?.id === tier.id;
+                      const isPremium = tier.id === "oem";
+                      const isMiddle = tier.id === "middle";
+                      return (
+                        <div
+                          key={tier.id}
+                          onClick={() => handleSelectTier(tier.id, tier.price)}
+                          className={`p-5 rounded-2xl border-2 transition-all cursor-pointer relative flex flex-col justify-between ${
+                            isSelected
+                              ? "border-sfd-teal bg-sfd-teal/5 shadow-sm"
+                              : "border-gray-200 hover:border-gray-300 bg-white"
+                          }`}
+                        >
+                          {isPremium && (
+                            <div className="absolute -top-2.5 right-4 bg-sfd-teal text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-xs">
+                              Original Spec
+                            </div>
+                          )}
+                          {isMiddle && (
+                            <div className="absolute -top-2.5 right-4 bg-[#1d1c1a] text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-xs">
+                              Most Popular
+                            </div>
+                          )}
+                          <div>
+                            <div className="flex justify-between items-start gap-2 mb-2">
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+                                {tier.warranty}
+                              </span>
+                              <span className="text-xl font-black text-gray-900 tabular-nums">
+                                ${tier.price}
+                              </span>
+                            </div>
+                            <h3 className="text-sm font-bold text-gray-900 mb-1.5">
+                              {tier.label}
+                            </h3>
+                            <p className="text-xs text-gray-500 mb-4 leading-relaxed">
+                              {tier.subtitle}
+                            </p>
+                          </div>
+                          <ul className="text-xs space-y-1.5 text-gray-700 pt-2 border-t border-gray-100">
+                            <li className="flex items-center gap-2">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-sfd-teal shrink-0" />
+                              <span>{tier.warranty} Included</span>
+                            </li>
+                            <li className="flex items-center gap-2">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-sfd-teal shrink-0" />
+                              <span>Same-day {pricing.turnaround}</span>
+                            </li>
+                          </ul>
+                        </div>
+                      );
+                    })}
                   </div>
-                  <div className="flex justify-between items-start mb-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-gray-500">
-                      Original Grade
-                    </span>
-                    <span className="text-xl font-black text-gray-900">
-                      ${pricing.oem}
-                    </span>
+
+                  <div className="text-center pt-2">
+                    <Link
+                      href={`/schedule-repair?device=${encodeURIComponent(device.name)}&issue=${encodeURIComponent(issue.shortName)}&tier=${activeTier?.id ?? "aftermarket"}`}
+                      className="inline-flex items-center justify-center px-8 py-3.5 rounded-full bg-[#1d1c1a] hover:bg-black text-white text-xs font-bold uppercase tracking-wider shadow-md transition-all active:scale-95 gap-2"
+                    >
+                      <span>
+                        Book {activeTier?.label} (${activeTier?.price})
+                      </span>
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
                   </div>
-                  <h3 className="text-sm font-bold text-gray-900 mb-2">
-                    Factory Genuine / OEM Grade
-                  </h3>
-                  <p className="text-xs text-gray-500 mb-4 leading-relaxed">
-                    Original manufacturer display/component offering identical color gamut, TrueTone, and peak brightness.
-                  </p>
-                  <ul className="text-xs space-y-2 text-gray-700">
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-sfd-teal" />
-                      Factory original brightness &amp; refresh rate
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-sfd-teal" />
-                      90-Day Extended Guarantee
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-sfd-teal" />
-                      TrueTone &amp; Face ID Calibration
-                    </li>
-                  </ul>
-                </div>
-
-              </div>
-
-              <div className="text-center pt-2">
-                <Link
-                  href={`/schedule-repair?device=${encodeURIComponent(device.name)}&issue=${encodeURIComponent(issue.shortName)}&tier=${selectedTier}`}
-                  className="inline-flex items-center justify-center px-8 py-3.5 rounded-full bg-[#1d1c1a] hover:bg-black text-white text-xs font-bold uppercase tracking-wider shadow-md transition-all active:scale-95 gap-2"
-                >
-                  <span>Book with {selectedTier === "oem" ? "OEM Original ($" + pricing.oem + ")" : "Standard Grade ($" + pricing.aftermarket + ")"}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
+                </>
+              )}
             </section>
 
             {/* C. Step-by-Step Bench Repair Process */}
@@ -568,7 +621,7 @@ export default function DeviceIssueClient({ data }: Props) {
                       <span className="text-[11px] text-gray-400">{rep.turnaround}</span>
                     </div>
                     <span className="text-xs font-bold text-gray-900 bg-white border border-gray-200 px-2.5 py-1 rounded-md">
-                      From ${rep.price}
+                      {rep.price > 0 ? `From $${rep.price}` : "Call for quote"}
                     </span>
                   </Link>
                 ))}

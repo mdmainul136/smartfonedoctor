@@ -18,6 +18,21 @@ export interface PSeoCustomMeta {
   schemaType?: string;
 }
 
+export interface DeviceIssuePriceOverride {
+  regular?: number | null;
+  middle?: number | null;
+  premium?: number | null;
+  callForQuote?: boolean;
+}
+
+export interface RepairPriceTier {
+  id: "aftermarket" | "middle" | "oem";
+  label: string;
+  subtitle: string;
+  price: number;
+  warranty: string;
+}
+
 export interface PSeoDevice extends RepairDetailTabsData {
   slug: string;
   name: string;
@@ -28,6 +43,7 @@ export interface PSeoDevice extends RepairDetailTabsData {
   image: string;
   specs: string;
   releaseYear: number;
+  issuePricing?: Record<string, DeviceIssuePriceOverride>;
   seo?: PSeoCustomMeta;
 }
 
@@ -55,6 +71,10 @@ export interface PSeoPageData {
   pricing: {
     aftermarket: number;
     oem: number;
+    middle?: number | null;
+    premium?: number | null;
+    callForQuote?: boolean;
+    tiers: RepairPriceTier[];
     warrantyDays: number;
     turnaround: string;
   };
@@ -82,7 +102,7 @@ export interface PSeoPageData {
 // 1. DEVICE DATABASE
 // ─────────────────────────────────────────────────────────────────────────────
 export const PSEO_DEVICES: PSeoDevice[] = [
-  // iPhone
+  // iPhone (Fall 2026 Sheet Pricing)
   {
     slug: "iphone-16-pro",
     name: "iPhone 16 Pro",
@@ -93,6 +113,13 @@ export const PSEO_DEVICES: PSeoDevice[] = [
     image: "https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=800&auto=format&fit=crop&q=80",
     specs: "Grade 5 Titanium · A18 Pro · Super Retina XDR OLED 120Hz · USB-C 3",
     releaseYear: 2024,
+    issuePricing: {
+      "screen-repair": { regular: 125, middle: 175, premium: 400 },
+      "back-glass-repair": { regular: 250 },
+      "battery-replacement": { middle: 125 },
+      "charging-port-repair": { callForQuote: true },
+      "water-damage-repair": { callForQuote: true },
+    },
   },
   {
     slug: "iphone-16",
@@ -104,6 +131,13 @@ export const PSEO_DEVICES: PSeoDevice[] = [
     image: "https://images.unsplash.com/photo-1592899677977-9c10ca588bbd?w=800&auto=format&fit=crop&q=80",
     specs: "Aluminum Enclosure · A18 Bionic · Dynamic Island · USB-C",
     releaseYear: 2024,
+    issuePricing: {
+      "screen-repair": { regular: 120, middle: 160, premium: 350 },
+      "back-glass-repair": { regular: 200 },
+      "battery-replacement": { middle: 100 },
+      "charging-port-repair": { callForQuote: true },
+      "water-damage-repair": { callForQuote: true },
+    },
   },
   {
     slug: "iphone-15-pro",
@@ -115,6 +149,13 @@ export const PSEO_DEVICES: PSeoDevice[] = [
     image: "https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=800&auto=format&fit=crop&q=80",
     specs: "Titanium Chassis · A17 Pro · Action Button · Ceramic Shield",
     releaseYear: 2023,
+    issuePricing: {
+      "screen-repair": { regular: 120, middle: 160, premium: 350 },
+      "back-glass-repair": { regular: 250 },
+      "battery-replacement": { middle: 100 },
+      "charging-port-repair": { callForQuote: true },
+      "water-damage-repair": { callForQuote: true },
+    },
   },
   {
     slug: "iphone-15",
@@ -126,6 +167,13 @@ export const PSEO_DEVICES: PSeoDevice[] = [
     image: "https://images.unsplash.com/photo-1592899677977-9c10ca588bbd?w=800&auto=format&fit=crop&q=80",
     specs: "Color-infused back glass · A16 Bionic · Dynamic Island",
     releaseYear: 2023,
+    issuePricing: {
+      "screen-repair": { regular: 110, middle: 160, premium: 300 },
+      "back-glass-repair": { regular: 200 },
+      "battery-replacement": { middle: 100 },
+      "charging-port-repair": { callForQuote: true },
+      "water-damage-repair": { callForQuote: true },
+    },
   },
   {
     slug: "iphone-14-pro",
@@ -137,6 +185,13 @@ export const PSEO_DEVICES: PSeoDevice[] = [
     image: "https://images.unsplash.com/photo-1678685888221-cda773a3dcdb?w=800&auto=format&fit=crop&q=80",
     specs: "Stainless Steel Frame · ProMotion 120Hz · 48MP Main Sensor",
     releaseYear: 2022,
+    issuePricing: {
+      "screen-repair": { regular: 100, middle: 150, premium: 350 },
+      "back-glass-repair": { regular: 200 },
+      "battery-replacement": { middle: 100 },
+      "charging-port-repair": { callForQuote: true },
+      "water-damage-repair": { callForQuote: true },
+    },
   },
   {
     slug: "iphone-14",
@@ -148,6 +203,13 @@ export const PSEO_DEVICES: PSeoDevice[] = [
     image: "https://images.unsplash.com/photo-1592899677977-9c10ca588bbd?w=800&auto=format&fit=crop&q=80",
     specs: "6.1-inch Super Retina XDR · Removable Back Glass Architecture",
     releaseYear: 2022,
+    issuePricing: {
+      "screen-repair": { regular: 90, middle: 140, premium: 250 },
+      "back-glass-repair": { regular: 150 },
+      "battery-replacement": { middle: 90 },
+      "charging-port-repair": { callForQuote: true },
+      "water-damage-repair": { callForQuote: true },
+    },
   },
   {
     slug: "iphone-13",
@@ -159,6 +221,13 @@ export const PSEO_DEVICES: PSeoDevice[] = [
     image: "https://images.unsplash.com/photo-1510557880182-3d4d3cba35a5?w=800&auto=format&fit=crop&q=80",
     specs: "Ceramic Shield · A15 Bionic · Diagonal Dual-Camera",
     releaseYear: 2021,
+    issuePricing: {
+      "screen-repair": { regular: 90, middle: 140, premium: 200 },
+      "back-glass-repair": { regular: 175 },
+      "battery-replacement": { middle: 80 },
+      "charging-port-repair": { callForQuote: true },
+      "water-damage-repair": { callForQuote: true },
+    },
   },
 
   // Samsung
@@ -172,6 +241,13 @@ export const PSEO_DEVICES: PSeoDevice[] = [
     image: "https://images.unsplash.com/photo-1610945265064-0e34e5519bbf?w=800&auto=format&fit=crop&q=80",
     specs: "Dynamic AMOLED 2X 120Hz · Snapdragon 8 Elite · Armor Aluminum",
     releaseYear: 2025,
+    issuePricing: {
+      "screen-repair": { premium: 200 },
+      "back-glass-repair": { regular: 80 },
+      "battery-replacement": { callForQuote: true },
+      "charging-port-repair": { callForQuote: true },
+      "water-damage-repair": { callForQuote: true },
+    },
   },
   {
     slug: "galaxy-s24",
@@ -183,6 +259,13 @@ export const PSEO_DEVICES: PSeoDevice[] = [
     image: "https://images.unsplash.com/photo-1610945265064-0e34e5519bbf?w=800&auto=format&fit=crop&q=80",
     specs: "Titanium Frame · Gorilla Armor Anti-Reflective Display · S-Pen",
     releaseYear: 2024,
+    issuePricing: {
+      "screen-repair": { premium: 280 },
+      "back-glass-repair": { regular: 80 },
+      "battery-replacement": { callForQuote: true },
+      "charging-port-repair": { callForQuote: true },
+      "water-damage-repair": { callForQuote: true },
+    },
   },
   {
     slug: "galaxy-z-fold",
@@ -194,6 +277,13 @@ export const PSEO_DEVICES: PSeoDevice[] = [
     image: "https://images.unsplash.com/photo-1580910051074-3eb694886505?w=800&auto=format&fit=crop&q=80",
     specs: "Dual Screen Foldable OLED · Ultra Thin Glass (UTG) · Dual Rail Hinge",
     releaseYear: 2024,
+    issuePricing: {
+      "screen-repair": { callForQuote: true },
+      "back-glass-repair": { callForQuote: true },
+      "battery-replacement": { callForQuote: true },
+      "charging-port-repair": { callForQuote: true },
+      "water-damage-repair": { callForQuote: true },
+    },
   },
 
   // Google Pixel
@@ -207,6 +297,13 @@ export const PSEO_DEVICES: PSeoDevice[] = [
     image: "https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=800&auto=format&fit=crop&q=80",
     specs: "Super Actua OLED 120Hz · Tensor G4 · Gorilla Glass Victus 2",
     releaseYear: 2024,
+    issuePricing: {
+      "screen-repair": { premium: 240 },
+      "back-glass-repair": { regular: 60 },
+      "battery-replacement": { callForQuote: true },
+      "charging-port-repair": { callForQuote: true },
+      "water-damage-repair": { callForQuote: true },
+    },
   },
 
   // Tablets
@@ -220,6 +317,12 @@ export const PSEO_DEVICES: PSeoDevice[] = [
     image: "https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?w=800&auto=format&fit=crop&q=80",
     specs: "Liquid Retina XDR Mini-LED / Tandem OLED · Apple Silicon M-Series",
     releaseYear: 2024,
+    issuePricing: {
+      "screen-repair": { premium: 360 },
+      "battery-replacement": { callForQuote: true },
+      "charging-port-repair": { callForQuote: true },
+      "water-damage-repair": { callForQuote: true },
+    },
   },
   {
     slug: "ipad-air-5",
@@ -231,6 +334,12 @@ export const PSEO_DEVICES: PSeoDevice[] = [
     image: "https://images.unsplash.com/photo-1561154464-82e9adf32764?w=800&auto=format&fit=crop&q=80",
     specs: "10.9-inch Liquid Retina Display · Touch ID Top Button · USB-C",
     releaseYear: 2023,
+    issuePricing: {
+      "screen-repair": { premium: 230 },
+      "battery-replacement": { callForQuote: true },
+      "charging-port-repair": { callForQuote: true },
+      "water-damage-repair": { callForQuote: true },
+    },
   },
 
   // Consoles
@@ -1068,12 +1177,91 @@ export function buildRepairIssueTemplateVars(
   vars: Record<string, string>;
   aftermarketPrice: number;
   oemPrice: number;
+  middlePrice: number | null;
+  premiumPrice: number | null;
+  callForQuote: boolean;
+  tiers: RepairPriceTier[];
 } {
+  const override = device.issuePricing?.[issue.slug];
+  if (override) {
+    const tiers: RepairPriceTier[] = [];
+    if (typeof override.regular === "number" && override.regular > 0) {
+      tiers.push({
+        id: "aftermarket",
+        label: "Regular (Aftermarket)",
+        subtitle: "Aftermarket part · 30-day warranty",
+        price: override.regular,
+        warranty: "30-Day Warranty",
+      });
+    }
+    if (typeof override.middle === "number" && override.middle > 0) {
+      tiers.push({
+        id: "middle",
+        label: "Middle Grade (OEM/FOG)",
+        subtitle: "OEM-grade part & protector · 90-day warranty",
+        price: override.middle,
+        warranty: "90-Day Warranty",
+      });
+    }
+    if (typeof override.premium === "number" && override.premium > 0) {
+      tiers.push({
+        id: "oem",
+        label: "Premium (Original)",
+        subtitle: "Original OEM assembly & protector · 90-day warranty",
+        price: override.premium,
+        warranty: "90-Day Warranty",
+      });
+    }
+
+    const callForQuote = Boolean(override.callForQuote) || tiers.length === 0;
+    const aftermarketPrice = tiers[0]?.price ?? 0;
+    const oemPrice = tiers[tiers.length - 1]?.price ?? aftermarketPrice;
+
+    return {
+      aftermarketPrice,
+      oemPrice,
+      middlePrice: override.middle ?? null,
+      premiumPrice: override.premium ?? null,
+      callForQuote,
+      tiers,
+      vars: {
+        device: device.name,
+        brand: device.brand,
+        category: device.categoryName,
+        issue: issue.name,
+        shortname: issue.shortName,
+        price: callForQuote ? "Call for Quote" : `$${aftermarketPrice}`,
+        oemprice: callForQuote ? "Call for Quote" : `$${oemPrice}`,
+        turnaround: issue.turnaroundDisplay,
+      },
+    };
+  }
+
   const aftermarketPrice = issue.basePrice + (device.releaseYear >= 2024 ? 20 : 0);
   const oemPrice = Math.round(aftermarketPrice * issue.oemPriceMultiplier);
+  const tiers: RepairPriceTier[] = [
+    {
+      id: "aftermarket",
+      label: "Standard (Aftermarket)",
+      subtitle: "OEM-grade replacement part · 90-day warranty",
+      price: aftermarketPrice,
+      warranty: "90-Day Warranty",
+    },
+    {
+      id: "oem",
+      label: "OEM Original",
+      subtitle: "Original manufacturer assembly · 90-day warranty",
+      price: oemPrice,
+      warranty: "90-Day Warranty",
+    },
+  ];
   return {
     aftermarketPrice,
     oemPrice,
+    middlePrice: null,
+    premiumPrice: oemPrice,
+    callForQuote: false,
+    tiers,
     vars: {
       device: device.name,
       brand: device.brand,
@@ -1097,9 +1285,13 @@ export function buildRepairIssueDefaultSeo(
   keywords: string[];
   canonicalUrl: string;
 } {
-  const { aftermarketPrice } = buildRepairIssueTemplateVars(device, issue);
-  const phillyShort = `${device.name} ${issue.shortName} Philly | From $${aftermarketPrice}`;
-  const compactTitle = `${device.name} ${issue.shortName} | From $${aftermarketPrice}`;
+  const { aftermarketPrice, callForQuote } = buildRepairIssueTemplateVars(device, issue);
+  const phillyShort = callForQuote
+    ? `${device.name} ${issue.shortName} Philly | Free Quote`
+    : `${device.name} ${issue.shortName} Philly | From $${aftermarketPrice}`;
+  const compactTitle = callForQuote
+    ? `${device.name} ${issue.shortName} | Free Quote`
+    : `${device.name} ${issue.shortName} | From $${aftermarketPrice}`;
   const rawTitle = phillyShort.length <= 60 ? phillyShort : compactTitle;
   const title = rawTitle.length <= 60 ? rawTitle : `${rawTitle.slice(0, 57)}...`;
   return {
@@ -1134,7 +1326,15 @@ export function buildPSeoPageData(
   }
 
   // Pricing calculations & template tokens
-  const { vars, aftermarketPrice, oemPrice } = buildRepairIssueTemplateVars(device, issue);
+  const {
+    vars,
+    aftermarketPrice,
+    oemPrice,
+    middlePrice,
+    premiumPrice,
+    callForQuote,
+    tiers,
+  } = buildRepairIssueTemplateVars(device, issue);
   const defaultSeo = buildRepairIssueDefaultSeo(device, issue);
   const baseCanonicalUrl = `/repairs/${device.category}/${device.slug}/${issue.slug}`;
 
@@ -1158,7 +1358,11 @@ export function buildPSeoPageData(
     ? renderPSeoTemplate(customSeo.canonicalUrl.trim(), vars)
     : baseCanonicalUrl;
 
-  const answerCapsule = `SmartFoneDoctor repairs the ${device.name} ${issue.shortName.toLowerCase()} in Philadelphia starting at $${aftermarketPrice} ($${oemPrice} OEM tier) with a typical turnaround of ${issue.turnaroundDisplay}. Every repair includes a 90-day parts and labor warranty with walk-in service Mon–Sat 10:00 AM–7:00 PM at 33 S 52nd St, 4016 Lancaster Ave, and 4060 Lancaster Ave.`;
+  const answerCapsule = callForQuote
+    ? `SmartFoneDoctor repairs the ${device.name} ${issue.shortName.toLowerCase()} in Philadelphia with a typical turnaround of ${issue.turnaroundDisplay}. Call (215) 598-2090 or walk in for an instant part-and-labor quote—every repair includes our warranty at 33 S 52nd St, 4016 Lancaster Ave, and 4060 Lancaster Ave.`
+    : `SmartFoneDoctor repairs the ${device.name} ${issue.shortName.toLowerCase()} in Philadelphia starting at $${aftermarketPrice}${
+        tiers.length > 1 ? ` (up to $${oemPrice} Original OEM tier)` : ""
+      } with a typical turnaround of ${issue.turnaroundDisplay}. Every repair includes our written warranty with walk-in service Mon–Sat 10:00 AM–7:00 PM at 33 S 52nd St, 4016 Lancaster Ave, and 4060 Lancaster Ave.`;
 
   // Schemas
   const breadcrumb = {
@@ -1196,22 +1400,17 @@ export function buildPSeoPageData(
       },
     },
     areaServed: PHILLY_LOCAL_AREAS.map((a) => ({ "@type": "AdministrativeArea", name: a })),
-    offers: [
-      {
-        "@type": "Offer",
-        name: "Standard OEM-Grade Component",
-        price: aftermarketPrice,
-        priceCurrency: "USD",
-        availability: "https://schema.org/InStock",
-      },
-      {
-        "@type": "Offer",
-        name: "Premium Original Manufacturer (OEM)",
-        price: oemPrice,
-        priceCurrency: "USD",
-        availability: "https://schema.org/InStock",
-      },
-    ],
+    ...(callForQuote
+      ? {}
+      : {
+          offers: tiers.map((t) => ({
+            "@type": "Offer",
+            name: t.label,
+            price: t.price,
+            priceCurrency: "USD",
+            availability: "https://schema.org/InStock",
+          })),
+        }),
   };
 
   const localBusinessSchema = {
@@ -1265,11 +1464,15 @@ export function buildPSeoPageData(
     name: `How SmartFoneDoctor Performs ${device.name} ${issue.shortName}`,
     description: metaDescription,
     totalTime: `PT${issue.turnaroundMinutes}M`,
-    estimatedCost: {
-      "@type": "MonetaryAmount",
-      currency: "USD",
-      value: aftermarketPrice,
-    },
+    ...(callForQuote
+      ? {}
+      : {
+          estimatedCost: {
+            "@type": "MonetaryAmount",
+            currency: "USD",
+            value: aftermarketPrice,
+          },
+        }),
     tool: issue.toolsUsed.map((t) => ({ "@type": "HowToTool", name: t })),
     step: issue.benchProcedures.map((proc, index) => ({
       "@type": "HowToStep",
@@ -1280,12 +1483,15 @@ export function buildPSeoPageData(
   };
 
   // Juicy Internal Linking Resolvers
-  const siblingRepairs = PSEO_ISSUES.filter((i) => i.slug !== issue.slug && i.category === device.category).map((i) => ({
-    name: `${device.name} ${i.shortName}`,
-    url: `/repairs/${device.category}/${device.slug}/${i.slug}`,
-    price: i.basePrice,
-    turnaround: i.turnaroundDisplay,
-  }));
+  const siblingRepairs = PSEO_ISSUES.filter((i) => i.slug !== issue.slug && i.category === device.category).map((i) => {
+    const calc = buildRepairIssueTemplateVars(device, i);
+    return {
+      name: `${device.name} ${i.shortName}`,
+      url: `/repairs/${device.category}/${device.slug}/${i.slug}`,
+      price: calc.callForQuote ? 0 : calc.aftermarketPrice,
+      turnaround: i.turnaroundDisplay,
+    };
+  });
 
   const siblingDevices = PSEO_DEVICES.filter((d) => d.slug !== device.slug && d.category === device.category)
     .slice(0, 4)
@@ -1425,6 +1631,10 @@ export function buildPSeoPageData(
     pricing: {
       aftermarket: aftermarketPrice,
       oem: oemPrice,
+      middle: middlePrice,
+      premium: premiumPrice,
+      callForQuote,
+      tiers,
       warrantyDays: 90,
       turnaround: issue.turnaroundDisplay,
     },
