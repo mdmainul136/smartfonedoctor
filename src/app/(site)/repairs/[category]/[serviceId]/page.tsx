@@ -1,9 +1,9 @@
 import React from "react";
 import { brandTitle } from "@/lib/seoTitle";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { getAllServicesCMS, getServiceCMS } from "@/data/servicesData";
-import { buildDeviceModelCMS } from "@/lib/pSeoEngine";
+import { buildDeviceModelCMS, resolveDevice } from "@/lib/pSeoEngine";
 import { getRepairCatalog } from "@/lib/repairCatalog";
 import ServiceDetailClient from "./ServiceDetailClient";
 import Footer from "@/components/layout/Footer";
@@ -44,6 +44,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!service) {
     return {
       title: brandTitle("Service Not Found | SmartFoneDoctor"),
+      robots: { index: false, follow: false },
     };
   }
 
@@ -75,9 +76,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function ServiceDetailPage({ params }: PageProps) {
   const { category, serviceId } = await params;
-  const service = getServiceCMS(category, serviceId) || buildDeviceModelCMS(category, serviceId, await getRepairCatalog());
+  const catalog = await getRepairCatalog();
+  const service =
+    getServiceCMS(category, serviceId) || buildDeviceModelCMS(category, serviceId, catalog);
 
   if (!service) {
+    const matchedDevice = resolveDevice(serviceId, catalog);
+    if (matchedDevice) {
+      permanentRedirect(`/repairs/${matchedDevice.category}/${matchedDevice.slug}`);
+    }
     notFound();
   }
 

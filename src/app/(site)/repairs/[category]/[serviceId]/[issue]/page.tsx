@@ -1,9 +1,11 @@
 import React from "react";
 import { brandTitle } from "@/lib/seoTitle";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import {
   buildPSeoPageData,
+  resolveDevice,
+  resolveIssue,
 } from "@/lib/pSeoEngine";
 import { getRepairCatalog } from "@/lib/repairCatalog";
 import DeviceIssueClient from "./DeviceIssueClient";
@@ -53,6 +55,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!data) {
     return {
       title: brandTitle("Repair Service Not Found | SmartFoneDoctor"),
+      robots: { index: false, follow: false },
     };
   }
 
@@ -76,9 +79,19 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function DeviceIssueServicePage({ params }: PageProps) {
   const { category, serviceId, issue } = await params;
-  const data = buildPSeoPageData(category, serviceId, issue, await getRepairCatalog());
+  const catalog = await getRepairCatalog();
+  const data = buildPSeoPageData(category, serviceId, issue, catalog);
 
   if (!data) {
+    const matchedDevice = resolveDevice(serviceId, catalog);
+    const matchedIssue = matchedDevice
+      ? resolveIssue(issue, catalog, matchedDevice.category)
+      : undefined;
+    if (matchedDevice && matchedIssue) {
+      permanentRedirect(
+        `/repairs/${matchedDevice.category}/${matchedDevice.slug}/${matchedIssue.slug}`
+      );
+    }
     notFound();
   }
 

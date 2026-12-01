@@ -987,11 +987,11 @@ export function resolveDevice(slug: string, catalog: RepairCatalog = CODE_CATALO
   if (clean === "playstation-repair" || clean === "playstation" || clean === "ps5") return PSEO_DEVICES.find((d) => d.slug === "playstation-5");
   if (clean === "macbook-repair" || clean === "macbook" || clean === "imac-repair") return PSEO_DEVICES.find((d) => d.slug === "macbook-pro");
 
-  // An exact slug always wins; the loose "name contains" match is only a fallback.
-  // (Before, /iphone-16 matched "iPhone 16 Pro" first and showed the wrong phone.)
+  // An exact slug or exact normalized device name match (never arbitrary substring,
+  // which would let junk slugs like /repairs/smartphone/pro return HTTP 200).
   return (
     PSEO_DEVICES.find((d) => d.slug.toLowerCase() === clean) ??
-    PSEO_DEVICES.find((d) => d.name.toLowerCase().replace(/[^a-z0-9]/g, "-").includes(clean))
+    PSEO_DEVICES.find((d) => d.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") === clean)
   );
 }
 
@@ -1019,10 +1019,10 @@ export function resolveIssue(
       : clean;
 
   if (category) {
-    const exactCategoryMatch = PSEO_ISSUES.find(
-      (i) => i.slug === mappedSlug && i.category === category
+    const cleanCat = category.toLowerCase().trim();
+    return PSEO_ISSUES.find(
+      (i) => i.slug === mappedSlug && i.category.toLowerCase() === cleanCat
     );
-    if (exactCategoryMatch) return exactCategoryMatch;
   }
 
   return PSEO_ISSUES.find((i) => i.slug === mappedSlug);
@@ -1124,14 +1124,19 @@ export function buildPSeoPageData(
 ): PSeoPageData | null {
   const { devices: PSEO_DEVICES, issues: PSEO_ISSUES } = catalog;
   const device = resolveDevice(deviceSlug, catalog);
-  const issue = resolveIssue(issueSlug, catalog, device?.category || categorySlug);
+  if (!device || device.category.toLowerCase() !== categorySlug.toLowerCase()) {
+    return null;
+  }
 
-  if (!device || !issue) return null;
+  const issue = resolveIssue(issueSlug, catalog, device.category);
+  if (!issue || issue.category.toLowerCase() !== device.category.toLowerCase()) {
+    return null;
+  }
 
   // Pricing calculations & template tokens
   const { vars, aftermarketPrice, oemPrice } = buildRepairIssueTemplateVars(device, issue);
   const defaultSeo = buildRepairIssueDefaultSeo(device, issue);
-  const baseCanonicalUrl = `/repairs/${categorySlug}/${device.slug}/${issue.slug}`;
+  const baseCanonicalUrl = `/repairs/${device.category}/${device.slug}/${issue.slug}`;
 
   const customSeo = issue.seo;
   const seoTitle = customSeo?.title?.trim()
@@ -1462,7 +1467,9 @@ export function buildDeviceModelCMS(
 ): ServiceCMSData | null {
   const { devices: PSEO_DEVICES, issues: PSEO_ISSUES } = catalog;
   const device = resolveDevice(deviceSlug, catalog);
-  if (!device) return null;
+  if (!device || device.category.toLowerCase() !== category.toLowerCase()) {
+    return null;
+  }
 
   const defaultSeo = buildDeviceDefaultSeo(device);
   const customSeo = device.seo;
