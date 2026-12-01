@@ -366,7 +366,8 @@ export default function DevicesEditor() {
                       <th className="py-1.5 px-1.5 font-medium">Regular ($)</th>
                       <th className="py-1.5 px-1.5 font-medium">Middle ($)</th>
                       <th className="py-1.5 px-1.5 font-medium">Premium ($)</th>
-                      <th className="py-1.5 pl-2 font-medium">Call for Quote</th>
+                      <th className="py-1.5 px-1.5 font-medium">Call for Quote</th>
+                      <th className="py-1.5 pl-2 font-medium">Hide Page</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200/80">
@@ -374,10 +375,17 @@ export default function DevicesEditor() {
                       .filter((iss) => iss.category === d.category)
                       .map((iss) => {
                         const ov: DeviceIssuePriceOverride = d.issuePricing?.[iss.slug] ?? {};
+                        const isExcluded = (d.excludedIssues ?? []).includes(iss.slug);
                         const setOv = (patch: Partial<DeviceIssuePriceOverride>) => {
                           const next = { ...ov, ...patch };
                           const nextMap = { ...(d.issuePricing ?? {}), [iss.slug]: next };
                           update(index, { issuePricing: nextMap });
+                        };
+                        const toggleExcluded = (hide: boolean) => {
+                          const current = new Set(d.excludedIssues ?? []);
+                          if (hide) current.add(iss.slug);
+                          else current.delete(iss.slug);
+                          update(index, { excludedIssues: Array.from(current) });
                         };
                         const parseNum = (val: string): number | null => {
                           if (!val.trim()) return null;
@@ -385,7 +393,7 @@ export default function DevicesEditor() {
                           return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
                         };
                         return (
-                          <tr key={iss.slug}>
+                          <tr key={iss.slug} className={isExcluded ? "opacity-50" : undefined}>
                             <td className="py-1.5 pr-2 font-medium text-gray-800 whitespace-nowrap">
                               {iss.name}
                             </td>
@@ -393,7 +401,7 @@ export default function DevicesEditor() {
                               <input
                                 type="number"
                                 min={0}
-                                disabled={Boolean(ov.callForQuote)}
+                                disabled={isExcluded || Boolean(ov.callForQuote)}
                                 value={ov.regular ?? ""}
                                 placeholder="—"
                                 onChange={(e) => setOv({ regular: parseNum(e.target.value) })}
@@ -404,7 +412,7 @@ export default function DevicesEditor() {
                               <input
                                 type="number"
                                 min={0}
-                                disabled={Boolean(ov.callForQuote)}
+                                disabled={isExcluded || Boolean(ov.callForQuote)}
                                 value={ov.middle ?? ""}
                                 placeholder="—"
                                 onChange={(e) => setOv({ middle: parseNum(e.target.value) })}
@@ -415,22 +423,34 @@ export default function DevicesEditor() {
                               <input
                                 type="number"
                                 min={0}
-                                disabled={Boolean(ov.callForQuote)}
+                                disabled={isExcluded || Boolean(ov.callForQuote)}
                                 value={ov.premium ?? ""}
                                 placeholder="—"
                                 onChange={(e) => setOv({ premium: parseNum(e.target.value) })}
                                 className="w-20 px-2 py-1 text-[12px] bg-white border border-gray-300 rounded disabled:bg-gray-100"
                               />
                             </td>
-                            <td className="py-1.5 pl-2">
+                            <td className="py-1.5 px-1.5">
                               <label className="inline-flex items-center gap-1.5 cursor-pointer text-gray-700">
                                 <input
                                   type="checkbox"
+                                  disabled={isExcluded}
                                   checked={Boolean(ov.callForQuote)}
                                   onChange={(e) => setOv({ callForQuote: e.target.checked })}
                                   className="rounded border-gray-300"
                                 />
                                 <span>Quote</span>
+                              </label>
+                            </td>
+                            <td className="py-1.5 pl-2">
+                              <label className="inline-flex items-center gap-1.5 cursor-pointer text-gray-700">
+                                <input
+                                  type="checkbox"
+                                  checked={isExcluded}
+                                  onChange={(e) => toggleExcluded(e.target.checked)}
+                                  className="rounded border-gray-300"
+                                />
+                                <span>404</span>
                               </label>
                             </td>
                           </tr>

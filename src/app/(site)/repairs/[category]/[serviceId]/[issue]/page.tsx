@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import {
   buildPSeoPageData,
+  isIssueSupportedForDevice,
   resolveDevice,
   resolveIssue,
 } from "@/lib/pSeoEngine";
@@ -35,7 +36,7 @@ export async function generateStaticParams() {
 
   for (const dev of topDevices) {
     for (const iss of topIssues) {
-      if (iss.category === dev.category) {
+      if (iss.category === dev.category && isIssueSupportedForDevice(dev, iss.slug)) {
         params.push({
           category: dev.category,
           serviceId: dev.slug,
@@ -87,7 +88,14 @@ export default async function DeviceIssueServicePage({ params }: PageProps) {
     const matchedIssue = matchedDevice
       ? resolveIssue(issue, catalog, matchedDevice.category)
       : undefined;
-    if (matchedDevice && matchedIssue) {
+    if (
+      matchedDevice &&
+      matchedIssue &&
+      isIssueSupportedForDevice(matchedDevice, matchedIssue.slug) &&
+      (matchedDevice.category !== category ||
+        matchedDevice.slug !== serviceId ||
+        matchedIssue.slug !== issue)
+    ) {
       permanentRedirect(
         `/repairs/${matchedDevice.category}/${matchedDevice.slug}/${matchedIssue.slug}`
       );

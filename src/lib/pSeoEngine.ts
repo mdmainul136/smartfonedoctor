@@ -44,6 +44,7 @@ export interface PSeoDevice extends RepairDetailTabsData {
   specs: string;
   releaseYear: number;
   issuePricing?: Record<string, DeviceIssuePriceOverride>;
+  excludedIssues?: string[];
   seo?: PSeoCustomMeta;
 }
 
@@ -375,6 +376,7 @@ export const PSEO_DEVICES: PSeoDevice[] = [
     image: "https://images.unsplash.com/photo-1578303512597-81e6cc155b3e?w=800&auto=format&fit=crop&q=80",
     specs: "7-inch Vibrant OLED · Joy-Con Rail Connectors · 64GB Internal",
     releaseYear: 2021,
+    excludedIssues: ["hdmi-port-replacement", "disc-drive-repair"],
   },
 
   // Computers
@@ -1308,6 +1310,10 @@ export function buildRepairIssueDefaultSeo(
   };
 }
 
+export function isIssueSupportedForDevice(device: PSeoDevice, issueSlug: string): boolean {
+  return !(device.excludedIssues ?? []).includes(issueSlug);
+}
+
 export function buildPSeoPageData(
   categorySlug: string,
   deviceSlug: string,
@@ -1322,6 +1328,10 @@ export function buildPSeoPageData(
 
   const issue = resolveIssue(issueSlug, catalog, device.category);
   if (!issue || issue.category.toLowerCase() !== device.category.toLowerCase()) {
+    return null;
+  }
+
+  if (!isIssueSupportedForDevice(device, issue.slug)) {
     return null;
   }
 
@@ -1483,7 +1493,9 @@ export function buildPSeoPageData(
   };
 
   // Juicy Internal Linking Resolvers
-  const siblingRepairs = PSEO_ISSUES.filter((i) => i.slug !== issue.slug && i.category === device.category).map((i) => {
+  const siblingRepairs = PSEO_ISSUES.filter(
+    (i) => i.slug !== issue.slug && i.category === device.category && isIssueSupportedForDevice(device, i.slug)
+  ).map((i) => {
     const calc = buildRepairIssueTemplateVars(device, i);
     return {
       name: `${device.name} ${i.shortName}`,
@@ -1690,7 +1702,7 @@ export function buildDeviceModelCMS(
     : defaultSeo.keywords;
 
   const relevantIssues = PSEO_ISSUES.filter(
-    (i) => i.category === device.category || (device.category === "smartphone" && i.category === "smartphone")
+    (i) => i.category === device.category && isIssueSupportedForDevice(device, i.slug)
   );
 
   return {

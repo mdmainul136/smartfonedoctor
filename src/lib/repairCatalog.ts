@@ -32,12 +32,19 @@ export const getRepairCatalog = cache(async (): Promise<RepairCatalog> => {
       readOrSeed<PSeoDevice>(CATALOG_DEVICES_ID, CODE_CATALOG.devices),
       readOrSeed<PSeoIssue>(CATALOG_REPAIRS_ID, CODE_CATALOG.issues),
     ]);
-    // Backfill built-in Fall 2026 per-device pricing onto legacy DB device rows that don't have issuePricing yet.
+    // Backfill built-in Fall 2026 per-device pricing and excludedIssues onto legacy DB device rows.
     const builtInBySlug = new Map(CODE_CATALOG.devices.map((d) => [d.slug, d]));
     const devices = rawDevices.map((d) => {
-      if (d.issuePricing && Object.keys(d.issuePricing).length > 0) return d;
       const seed = builtInBySlug.get(d.slug);
-      return seed?.issuePricing ? { ...d, issuePricing: seed.issuePricing } : d;
+      if (!seed) return d;
+      const needsPricing = !(d.issuePricing && Object.keys(d.issuePricing).length > 0) && seed.issuePricing;
+      const needsExcluded = d.excludedIssues === undefined && seed.excludedIssues;
+      if (!needsPricing && !needsExcluded) return d;
+      return {
+        ...d,
+        ...(needsPricing ? { issuePricing: seed.issuePricing } : {}),
+        ...(needsExcluded ? { excludedIssues: seed.excludedIssues } : {}),
+      };
     });
     return { devices, issues };
   } catch (err) {

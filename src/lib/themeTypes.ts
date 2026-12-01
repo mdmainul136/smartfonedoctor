@@ -6,7 +6,7 @@
 import { getBlogPostsAction } from "@/actions/blog";
 import { getAllServicesCMS, getServiceCMS } from "@/data/servicesData";
 import { getCommonIssueBySlug, getRelatedIssues } from "@/data/commonIssuesData";
-import { buildDeviceModelCMS, buildPSeoPageData } from "@/lib/pSeoEngine";
+import { buildDeviceModelCMS, buildPSeoPageData, isIssueSupportedForDevice } from "@/lib/pSeoEngine";
 import { getRepairCatalog } from "@/lib/repairCatalog";
 import { getCommonIssues } from "@/lib/commonIssuesStore";
 import type { RouteData } from "@/components/site/RouteDataContext";
@@ -52,7 +52,11 @@ export async function listTypeUrls(type: ThemeType): Promise<string[]> {
   }
   const urls: string[] = [];
   for (const d of catalog.devices) {
-    for (const i of catalog.issues) if (i.category === d.category) urls.push(`/repairs/${d.category}/${d.slug}/${i.slug}`);
+    for (const i of catalog.issues) {
+      if (i.category === d.category && isIssueSupportedForDevice(d, i.slug)) {
+        urls.push(`/repairs/${d.category}/${d.slug}/${i.slug}`);
+      }
+    }
   }
   return urls;
 }
