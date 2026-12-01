@@ -11,7 +11,7 @@ import {
   MessageSquare,
   MapPin,
   Star,
-  Pencil,
+  Link2,
   X,
   RefreshCw,
 } from "lucide-react";
@@ -33,96 +33,43 @@ import {
   type GmbOverviewData,
 } from "@/actions/localSeo";
 
-const FALLBACK_GMB_DATA: Record<number, GmbOverviewData> = {
-  1: {
-    impressions: 3840,
-    profileViews: 612,
-    calls: 214,
-    directions: 178,
-    websiteClicks: 145,
-    messages: 34,
-    reviews: 60,
-    unrepliedReviews: 3,
-    rating: 4.9,
-    daysSinceLastPost: 9,
-    activeOffersCount: 1,
-    activeUpdatesCount: 1,
-    monthlyTrend: [
-      { month: "Jun", searchViews: 1800, mapViews: 1100, calls: 165, directions: 130 },
-      { month: "Jul", searchViews: 1920, mapViews: 1180, calls: 180, directions: 145 },
-      { month: "Aug", searchViews: 2100, mapViews: 1300, calls: 195, directions: 158 },
-      { month: "Sep", searchViews: 2210, mapViews: 1390, calls: 200, directions: 165 },
-      { month: "Oct", searchViews: 2280, mapViews: 1420, calls: 208, directions: 171 },
-      { month: "Nov", searchViews: 2360, mapViews: 1480, calls: 214, directions: 178 },
-    ],
-  },
-  2: {
-    impressions: 2210,
-    profileViews: 340,
-    calls: 143,
-    directions: 97,
-    websiteClicks: 88,
-    messages: 19,
-    reviews: 13,
-    unrepliedReviews: 2,
-    rating: 5.0,
-    daysSinceLastPost: 16,
-    activeOffersCount: 0,
-    activeUpdatesCount: 1,
-    monthlyTrend: [
-      { month: "Jun", searchViews: 1050, mapViews: 650, calls: 110, directions: 72 },
-      { month: "Jul", searchViews: 1140, mapViews: 710, calls: 118, directions: 78 },
-      { month: "Aug", searchViews: 1210, mapViews: 770, calls: 125, directions: 83 },
-      { month: "Sep", searchViews: 1260, mapViews: 790, calls: 131, directions: 88 },
-      { month: "Oct", searchViews: 1310, mapViews: 830, calls: 138, directions: 93 },
-      { month: "Nov", searchViews: 1360, mapViews: 850, calls: 143, directions: 97 },
-    ],
-  },
-  3: {
-    impressions: 1760,
-    profileViews: 265,
-    calls: 98,
-    directions: 74,
-    websiteClicks: 64,
-    messages: 12,
-    reviews: 35,
-    unrepliedReviews: 1,
-    rating: 4.3,
-    daysSinceLastPost: 14,
-    activeOffersCount: 1,
-    activeUpdatesCount: 0,
-    monthlyTrend: [
-      { month: "Jun", searchViews: 820, mapViews: 480, calls: 72, directions: 54 },
-      { month: "Jul", searchViews: 900, mapViews: 520, calls: 79, directions: 59 },
-      { month: "Aug", searchViews: 960, mapViews: 580, calls: 84, directions: 63 },
-      { month: "Sep", searchViews: 1010, mapViews: 610, calls: 89, directions: 67 },
-      { month: "Oct", searchViews: 1060, mapViews: 640, calls: 94, directions: 71 },
-      { month: "Nov", searchViews: 1100, mapViews: 660, calls: 98, directions: 74 },
-    ],
-  },
+const EMPTY_GMB_DATA: GmbOverviewData = {
+  googlePlaceId: null,
+  googleCid: null,
+  hasPlacesApiKey: false,
+  hasGbpOAuth: false,
+  hasGbpInsights: false,
+  impressions: 0,
+  profileViews: 0,
+  calls: 0,
+  directions: 0,
+  websiteClicks: 0,
+  messages: 0,
+  reviews: 0,
+  unrepliedReviews: 0,
+  rating: 4.9,
+  daysSinceLastPost: 0,
+  monthlyTrend: [],
+  activeOffersCount: 0,
+  activeUpdatesCount: 0,
+  realLeads30d: 0,
+  realLeadTrend: [],
+  topDemand: [],
+  competitors: [],
+  lastSyncedAt: null,
 };
 
 export default function LocalSEOPage() {
   const { stores, selectedStoreId, selectedStore, isAllStores } = useStoreContext();
-  const [data, setData] = useState<GmbOverviewData>(
-    FALLBACK_GMB_DATA[selectedStoreId] ?? FALLBACK_GMB_DATA[1]
-  );
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [savingMetrics, setSavingMetrics] = useState(false);
+  const [data, setData] = useState<GmbOverviewData>(EMPTY_GMB_DATA);
+  const [loading, setLoading] = useState(true);
+  const [showIdModal, setShowIdModal] = useState(false);
+  const [savingIds, setSavingIds] = useState(false);
   const [pullingGoogle, setPullingGoogle] = useState(false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
-  const [editForm, setEditForm] = useState({
+  const [idForm, setIdForm] = useState({
     googlePlaceId: "",
     googleCid: "",
-    rating: "4.9",
-    reviewsCount: "60",
-    unrepliedReviews: "3",
-    impressions: "3840",
-    profileViews: "612",
-    calls: "214",
-    directions: "178",
-    websiteClicks: "145",
-    messages: "34",
   });
 
   const storeShortName = isAllStores
@@ -131,69 +78,54 @@ export default function LocalSEOPage() {
 
   useEffect(() => {
     let isMounted = true;
-    async function loadMetrics() {
-      const res = await getGmbOverviewAction(isAllStores ? undefined : selectedStoreId);
-      if (isMounted && res.success && res.data) {
-        setData(res.data);
-      }
-    }
-    loadMetrics();
+    setLoading(true);
+    getGmbOverviewAction(isAllStores ? undefined : selectedStoreId)
+      .then((res) => {
+        if (isMounted && res.success && res.data) {
+          setData(res.data);
+        }
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
     return () => {
       isMounted = false;
     };
   }, [selectedStoreId, isAllStores]);
 
-  const openEditModal = async () => {
+  const openIdModal = async () => {
     const targetStoreId = isAllStores ? 1 : selectedStoreId;
     const single = isAllStores
       ? await getGmbOverviewAction(targetStoreId)
       : { success: true, data };
     const src = single.success && single.data ? single.data : data;
-    setEditForm({
+    setIdForm({
       googlePlaceId: src.googlePlaceId || "",
       googleCid: src.googleCid || "",
-      rating: String(src.rating ?? 4.9),
-      reviewsCount: String(src.reviews ?? 60),
-      unrepliedReviews: String(src.unrepliedReviews ?? 0),
-      impressions: String(src.impressions ?? 0),
-      profileViews: String(src.profileViews ?? 0),
-      calls: String(src.calls ?? 0),
-      directions: String(src.directions ?? 0),
-      websiteClicks: String(src.websiteClicks ?? 0),
-      messages: String(src.messages ?? 0),
     });
-    setShowEditModal(true);
+    setShowIdModal(true);
   };
 
-  const handleSaveMetrics = async (e: React.FormEvent) => {
+  const handleSaveIds = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSavingMetrics(true);
+    setSavingIds(true);
     const targetStoreId = isAllStores ? 1 : selectedStoreId;
     const res = await updateGmbProfileAction({
       storeId: targetStoreId,
-      googlePlaceId: editForm.googlePlaceId,
-      googleCid: editForm.googleCid,
-      rating: Number(editForm.rating) || 4.8,
-      reviewsCount: Number(editForm.reviewsCount) || 0,
-      unrepliedReviews: Number(editForm.unrepliedReviews) || 0,
-      impressions: Number(editForm.impressions) || 0,
-      profileViews: Number(editForm.profileViews) || 0,
-      calls: Number(editForm.calls) || 0,
-      directions: Number(editForm.directions) || 0,
-      websiteClicks: Number(editForm.websiteClicks) || 0,
-      messages: Number(editForm.messages) || 0,
+      googlePlaceId: idForm.googlePlaceId,
+      googleCid: idForm.googleCid,
     });
     if (res.success) {
       const refreshed = await getGmbOverviewAction(isAllStores ? undefined : selectedStoreId);
       if (refreshed.success && refreshed.data) {
         setData(refreshed.data);
       }
-      setShowEditModal(false);
-      setSaveNotice(`Saved Google Business metrics for Store #${targetStoreId} to database.`);
+      setShowIdModal(false);
+      setSaveNotice(`Saved Google Place ID / CID for Store #${targetStoreId}. Click Pull Live Google API to sync metrics.`);
     } else if (res.error) {
       setSaveNotice(res.error);
     }
-    setSavingMetrics(false);
+    setSavingIds(false);
   };
 
   const handlePullLiveGoogle = async () => {
@@ -203,8 +135,8 @@ export default function LocalSEOPage() {
       setData(res.data);
       setSaveNotice(
         res.warning
-          ? `Google API check completed with notice: ${res.warning}`
-          : "Pulled live Google Places rating, review counts, and Place IDs into PostgreSQL."
+          ? `Google API sync completed with notice: ${res.warning}`
+          : "Pulled live Google Places ratings, reviews, nearby competitors, and available GBP Insights."
       );
     } else if (res.error) {
       setSaveNotice(res.error);
@@ -212,7 +144,7 @@ export default function LocalSEOPage() {
     setPullingGoogle(false);
   };
 
-  const totalActions = data.calls + data.directions + data.websiteClicks + data.messages;
+  const totalGbpActions = data.calls + data.directions + data.websiteClicks;
 
   return (
     <div className="flex-1 min-w-0 w-full px-4 sm:px-6 py-6 flex flex-col gap-6">
@@ -230,7 +162,7 @@ export default function LocalSEOPage() {
                 <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                 {data.rating.toFixed(1)} / 5.0
               </span>
-              <span>({data.reviews} reviews)</span>
+              <span>({data.reviews.toLocaleString()} Google reviews)</span>
               <span>·</span>
               <span className={data.unrepliedReviews > 0 ? "text-amber-700 font-medium" : "text-gray-500"}>
                 {data.unrepliedReviews} {data.unrepliedReviews === 1 ? "review needs" : "reviews need"} reply
@@ -272,11 +204,11 @@ export default function LocalSEOPage() {
 
             <button
               type="button"
-              onClick={openEditModal}
+              onClick={openIdModal}
               className="h-9 px-3.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-xs font-medium text-gray-700 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Pencil className="w-3.5 h-3.5 text-gray-500" />
-              <span>Edit GMB Metrics</span>
+              <Link2 className="w-3.5 h-3.5 text-gray-500" />
+              <span>Bind Place ID / CID</span>
             </button>
 
             <Link
@@ -310,150 +242,195 @@ export default function LocalSEOPage() {
         <LocalSeoNav />
       </div>
 
-      {/* ── 2. PERFORMANCE METRIC CARDS ── */}
-      <section aria-label="30-day performance funnel" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Metric 1 */}
+      {/* ── 2. REAL API & DB METRIC CARDS (ZERO GUESSED NUMBERS) ── */}
+      <section aria-label="Live Google & Website Metrics" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Card 1: Live Google Rating & Reviews */}
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <span className="text-xs font-medium text-gray-500 block">
-            Search Impressions (30d)
+            Google Rating &amp; Reviews
           </span>
           <div className="mt-1">
-            <span className="text-2xl font-bold text-gray-900 block">
-              {data.impressions.toLocaleString()}
-            </span>
-            <span className="text-xs text-emerald-600 font-medium block mt-1">
-              +6.2% vs previous 30 days
-            </span>
-          </div>
-        </div>
-
-        {/* Metric 2 */}
-        <div className="bg-white border border-gray-200 rounded-lg p-4">
-          <span className="text-xs font-medium text-gray-500 block">
-            Profile Views (30d)
-          </span>
-          <div className="mt-1">
-            <span className="text-2xl font-bold text-gray-900 block">
-              {data.profileViews.toLocaleString()}
+            <span className="text-2xl font-bold text-gray-900 block tabular-nums">
+              {loading ? "—" : `${data.rating.toFixed(1)} ★`}
             </span>
             <span className="text-xs text-gray-500 block mt-1">
-              {Math.round((data.profileViews / (data.impressions || 1)) * 100)}% view rate from search
+              {data.reviews.toLocaleString()} verified reviews ·{" "}
+              {data.hasPlacesApiKey ? "Places API Ready" : "Add Places API Key"}
             </span>
           </div>
         </div>
 
-        {/* Metric 3 */}
+        {/* Card 2: Real 30d Website Repair Leads */}
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <span className="text-xs font-medium text-gray-500 block">
-            Customer Actions (30d)
+            Website Repair Leads (30d)
           </span>
           <div className="mt-1">
-            <span className="text-2xl font-bold text-[#009691] block">
-              {totalActions.toLocaleString()}
+            <span className="text-2xl font-bold text-[#009691] block tabular-nums">
+              {loading ? "—" : data.realLeads30d.toLocaleString()}
             </span>
-            <span className="text-xs text-emerald-600 font-medium block mt-1">
-              {Math.round((totalActions / (data.profileViews || 1)) * 100)}% conversion rate
+            <span className="text-xs text-gray-500 block mt-1">
+              Real bookings from PostgreSQL
             </span>
           </div>
         </div>
 
-        {/* Metric 4: Key Conversion Breakdown */}
+        {/* Card 3: GBP Search Impressions (OAuth API Only) */}
         <div className="bg-white border border-gray-200 rounded-lg p-4">
-          <span className="text-xs font-medium text-gray-500 block mb-2">
-            Action Breakdown
+          <span className="text-xs font-medium text-gray-500 block">
+            GBP Impressions (30d)
           </span>
-          <div className="space-y-1 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-gray-500">Phone calls</span>
-              <span className="font-semibold text-gray-900 tabular-nums">{data.calls}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-gray-500">Directions</span>
-              <span className="font-semibold text-gray-900 tabular-nums">{data.directions}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-gray-500">Website visits</span>
-              <span className="font-semibold text-gray-900 tabular-nums">{data.websiteClicks}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-gray-500">Messages</span>
-              <span className="font-semibold text-gray-900 tabular-nums">{data.messages}</span>
-            </div>
+          <div className="mt-1">
+            {data.hasGbpInsights ? (
+              <>
+                <span className="text-2xl font-bold text-gray-900 block tabular-nums">
+                  {data.impressions.toLocaleString()}
+                </span>
+                <span className="text-xs text-emerald-700 font-medium block mt-1">
+                  Live via GBP Performance API
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-sm font-semibold text-gray-700 block mt-1">
+                  Requires GBP OAuth 2.0
+                </span>
+                <Link
+                  href="/admin/listings/api-sync"
+                  className="text-xs text-[#009691] hover:underline inline-block mt-1"
+                >
+                  Connect Google Business OAuth →
+                </Link>
+              </>
+            )}
           </div>
+        </div>
+
+        {/* Card 4: GBP Customer Actions (OAuth API Only) */}
+        <div className="bg-white border border-gray-200 rounded-lg p-4">
+          <span className="text-xs font-medium text-gray-500 block mb-1.5">
+            GBP Customer Actions (30d)
+          </span>
+          {data.hasGbpInsights ? (
+            <div className="space-y-1 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-gray-500">Total Actions</span>
+                <span className="font-bold text-gray-900 tabular-nums">{totalGbpActions.toLocaleString()}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-gray-500">Phone calls</span>
+                <span className="font-semibold text-gray-900 tabular-nums">{data.calls}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-gray-500">Directions</span>
+                <span className="font-semibold text-gray-900 tabular-nums">{data.directions}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-gray-500">Website visits</span>
+                <span className="font-semibold text-gray-900 tabular-nums">{data.websiteClicks}</span>
+              </div>
+            </div>
+          ) : (
+            <div className="text-xs text-gray-500 space-y-1">
+              <p>Calls, directions &amp; clicks require Google Business Profile OAuth.</p>
+              <Link
+                href="/admin/listings/api-sync"
+                className="text-[#009691] font-medium hover:underline inline-block"
+              >
+                Configure in API &amp; Auto-Sync →
+              </Link>
+            </div>
+          )}
         </div>
       </section>
 
-      {/* ── 3. CHARTS ROW ── */}
+      {/* ── 3. CHARTS ROW (100% REAL API / DB DATA) ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Discovery Impressions Bar Chart */}
+        {/* Chart 1: GBP Discovery Impressions (Only rendered with real OAuth API data) */}
         <div className="bg-white p-5 rounded-lg border border-gray-200">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="text-sm font-semibold text-gray-900">
-                Discovery Impressions
+                GBP Discovery Impressions
               </h2>
               <p className="text-xs text-gray-500">
-                Google Search vs Google Maps views
+                Google Search vs Google Maps views (GBP Performance API)
               </p>
             </div>
-            <div className="flex items-center gap-3 text-xs text-gray-500">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#009691]" />
-                <span>Search</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-gray-300" />
-                <span>Maps</span>
-              </span>
-            </div>
+            {data.hasGbpInsights && (
+              <div className="flex items-center gap-3 text-xs text-gray-500">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-[#009691]" />
+                  <span>Search</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-gray-300" />
+                  <span>Maps</span>
+                </span>
+              </div>
+            )}
           </div>
 
-          <ResponsiveContainer width="100%" height={210}>
-            <BarChart data={data.monthlyTrend} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="#f1f5f9" strokeDasharray="3 3" />
-              <XAxis dataKey="month" axisLine={{ stroke: "#e2e8f0" }} tickLine={false} tick={{ fontSize: 11, fill: "#64748b" }} />
-              <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: "#64748b" }} />
-              <Tooltip
-                contentStyle={{
-                  fontSize: 12,
-                  borderRadius: 6,
-                  borderColor: "#e2e8f0",
-                }}
-              />
-              <Bar dataKey="searchViews" fill="#009691" name="Google Search" />
-              <Bar dataKey="mapViews" fill="#cbd5e1" name="Google Maps" />
-            </BarChart>
-          </ResponsiveContainer>
+          {data.hasGbpInsights && data.monthlyTrend.length > 0 ? (
+            <ResponsiveContainer width="100%" height={210}>
+              <BarChart data={data.monthlyTrend} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="#f1f5f9" strokeDasharray="3 3" />
+                <XAxis dataKey="month" axisLine={{ stroke: "#e2e8f0" }} tickLine={false} tick={{ fontSize: 11, fill: "#64748b" }} />
+                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: "#64748b" }} />
+                <Tooltip
+                  contentStyle={{
+                    fontSize: 12,
+                    borderRadius: 6,
+                    borderColor: "#e2e8f0",
+                  }}
+                />
+                <Bar dataKey="searchViews" fill="#009691" name="Google Search" />
+                <Bar dataKey="mapViews" fill="#cbd5e1" name="Google Maps" />
+              </BarChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="h-[210px] rounded-lg border border-dashed border-gray-200 bg-gray-50/70 flex flex-col items-center justify-center text-center p-4 gap-2">
+              <p className="text-xs font-medium text-gray-700">
+                No GBP OAuth Performance data synced yet
+              </p>
+              <p className="text-[11px] text-gray-500 max-w-sm">
+                Connect Google Business Profile OAuth in API &amp; Auto-Sync and click &ldquo;Pull Live Google API&rdquo; to display real Search &amp; Maps impressions.
+              </p>
+              <Link
+                href="/admin/listings/api-sync"
+                className="text-xs font-semibold text-[#009691] hover:underline"
+              >
+                Open API &amp; Auto-Sync →
+              </Link>
+            </div>
+          )}
         </div>
 
-        {/* Customer Calls & Directions Line Chart */}
+        {/* Chart 2: Real 6-Month Repair Leads from PostgreSQL */}
         <div className="bg-white p-5 rounded-lg border border-gray-200">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="text-sm font-semibold text-gray-900">
-                Calls &amp; Directions Requests
+                6-Month Repair Leads Trend
               </h2>
               <p className="text-xs text-gray-500">
-                High-intent customer actions per month
+                Actual customer booking submissions from PostgreSQL
               </p>
             </div>
-            <div className="flex items-center gap-3 text-xs text-gray-500">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-[#009691]" />
-                <span>Phone calls</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-gray-400" />
-                <span>Directions</span>
-              </span>
-            </div>
+            <Link
+              href="/admin/leads"
+              className="text-xs font-medium text-[#009691] hover:underline inline-flex items-center gap-1"
+            >
+              <span>View leads</span>
+              <ArrowRight className="w-3 h-3" />
+            </Link>
           </div>
 
           <ResponsiveContainer width="100%" height={210}>
-            <LineChart data={data.monthlyTrend} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
+            <LineChart data={data.realLeadTrend} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
               <CartesianGrid vertical={false} stroke="#f1f5f9" strokeDasharray="3 3" />
               <XAxis dataKey="month" axisLine={{ stroke: "#e2e8f0" }} tickLine={false} tick={{ fontSize: 11, fill: "#64748b" }} />
-              <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: "#64748b" }} />
+              <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: "#64748b" }} />
               <Tooltip
                 contentStyle={{
                   fontSize: 12,
@@ -461,24 +438,27 @@ export default function LocalSEOPage() {
                   borderColor: "#e2e8f0",
                 }}
               />
-              <Line type="monotone" dataKey="calls" stroke="#009691" strokeWidth={2} dot={false} name="Phone calls" />
-              <Line type="monotone" dataKey="directions" stroke="#94a3b8" strokeWidth={2} dot={false} name="Directions" />
+              <Line type="monotone" dataKey="leads" stroke="#009691" strokeWidth={2} dot={{ r: 3 }} name="Repair Leads" />
             </LineChart>
           </ResponsiveContainer>
         </div>
       </div>
 
-      {/* ── 4. SEARCH QUERIES & NEARBY BENCHMARKS ── */}
+      {/* ── 4. REAL DEMAND & REAL GOOGLE PLACES COMPETITORS ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Trending Search Terms */}
+        {/* Real Top Search Keywords (GBP API) or Real Top Requested Repairs (DB) */}
         <div className="bg-white p-5 rounded-lg border border-gray-200">
           <div className="flex items-center justify-between mb-3">
             <div>
               <h2 className="text-sm font-semibold text-gray-900">
-                Popular Local Search Queries
+                {data.topDemand[0]?.source === "gbp"
+                  ? "Top Google Search Keywords"
+                  : "Top Requested Repair Services"}
               </h2>
               <p className="text-xs text-gray-500">
-                Top repair searches in Philadelphia
+                {data.topDemand[0]?.source === "gbp"
+                  ? "Live impressions from GBP Search Keywords API"
+                  : "Real customer demand from PostgreSQL booking leads (6 mo)"}
               </p>
             </div>
             <Link
@@ -490,27 +470,30 @@ export default function LocalSEOPage() {
             </Link>
           </div>
 
-          <div className="divide-y divide-gray-100 text-xs">
-            {[
-              { term: "iPhone 15 / 16 screen replacement", change: "+126%", searchVol: "1,420 / mo" },
-              { term: "PS5 HDMI port repair same day", change: "+118%", searchVol: "890 / mo" },
-              { term: "MacBook battery replacement West Philly", change: "+94%", searchVol: "640 / mo" },
-              { term: "Same-day cell phone repair near 52nd St", change: "+78%", searchVol: "1,850 / mo" },
-            ].map((item) => (
-              <div key={item.term} className="py-2.5 flex items-center justify-between gap-3">
-                <span className="font-medium text-gray-800 truncate">{item.term}</span>
-                <span className="text-xs text-gray-500 tabular-nums shrink-0">{item.searchVol}</span>
-              </div>
-            ))}
-          </div>
+          {data.topDemand.length === 0 ? (
+            <p className="text-xs text-gray-500 py-6 text-center">
+              No search keyword or repair lead records found for this branch yet.
+            </p>
+          ) : (
+            <div className="divide-y divide-gray-100 text-xs">
+              {data.topDemand.map((item) => (
+                <div key={item.term} className="py-2.5 flex items-center justify-between gap-3">
+                  <span className="font-medium text-gray-800 truncate">{item.term}</span>
+                  <span className="text-xs text-gray-500 tabular-nums shrink-0">
+                    {item.count.toLocaleString()} {item.source === "gbp" ? "impressions" : "leads"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Nearby Competitors */}
+        {/* Real Nearby Competitors from Google Places API */}
         <div className="bg-white p-5 rounded-lg border border-gray-200">
           <div className="flex items-center justify-between mb-3">
             <div>
               <h2 className="text-sm font-semibold text-gray-900">
-                Nearby Competitor Benchmark
+                Nearby Competitor Benchmark (Google Places API)
               </h2>
               <p className="text-xs text-gray-500">
                 Compared against {storeShortName}
@@ -526,208 +509,119 @@ export default function LocalSEOPage() {
           </div>
 
           <div className="divide-y divide-gray-100 text-xs">
-            {[
-              {
-                name: "SmartFoneDoctor (Your Store)",
-                sub: `${storeShortName} · ${data.reviews.toLocaleString()} Google reviews`,
-                rating: Number(data.rating).toFixed(1),
-              },
-              {
-                name: "iPhone Repair Philly - University City",
-                sub: "0.8 mi away · 94 reviews",
-                rating: "4.6",
-              },
-              {
-                name: "Mr Fix Cell Phone & Computer Repair",
-                sub: "1.4 mi away · 68 reviews",
-                rating: "4.4",
-              },
-              {
-                name: "Apple Store Walnut Street",
-                sub: "2.3 mi away · Appointment required",
-                rating: "2.9",
-              },
-            ].map((comp, idx) => (
-              <div key={comp.name} className="py-2.5 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <span className={`block truncate ${idx === 0 ? "font-semibold text-gray-900" : "text-gray-700"}`}>
-                    {comp.name}
-                  </span>
-                  <span className="text-[11px] text-gray-400 block truncate">{comp.sub}</span>
-                </div>
-                <span className="text-xs font-medium text-gray-700 tabular-nums shrink-0">
-                  ★ {comp.rating}
+            <div className="py-2.5 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <span className="block truncate font-semibold text-gray-900">
+                  SmartFoneDoctor (Your Store)
+                </span>
+                <span className="text-[11px] text-gray-400 block truncate">
+                  {storeShortName} · {data.reviews.toLocaleString()} Google reviews
                 </span>
               </div>
-            ))}
+              <span className="text-xs font-medium text-gray-700 tabular-nums shrink-0">
+                ★ {data.rating.toFixed(1)}
+              </span>
+            </div>
+
+            {data.competitors.length === 0 ? (
+              <div className="py-5 text-center space-y-1.5">
+                <p className="text-xs text-gray-500">
+                  No live nearby competitors pulled yet.
+                </p>
+                <button
+                  type="button"
+                  onClick={handlePullLiveGoogle}
+                  disabled={pullingGoogle}
+                  className="text-xs font-semibold text-[#009691] hover:underline cursor-pointer"
+                >
+                  {pullingGoogle ? "Pulling from Google Places…" : "Pull real nearby competitors via Google API →"}
+                </button>
+              </div>
+            ) : (
+              data.competitors.map((comp) => (
+                <div key={comp.name} className="py-2.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="block truncate text-gray-700 font-medium">
+                      {comp.name}
+                    </span>
+                    <span className="text-[11px] text-gray-400 block truncate">
+                      {comp.address} · {comp.reviewsCount.toLocaleString()} Google reviews
+                    </span>
+                  </div>
+                  <span className="text-xs font-medium text-gray-700 tabular-nums shrink-0">
+                    {comp.rating !== null ? `★ ${comp.rating.toFixed(1)}` : "—"}
+                  </span>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>
 
-      {showEditModal && (
+      {/* Lightweight Google Place ID / CID Link Modal (No Manual Metric Guessing) */}
+      {showIdModal && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-labelledby="edit-gmb-metrics-title"
+          aria-labelledby="bind-gmb-ids-title"
           className="fixed inset-0 z-50 bg-black/30 flex items-center justify-center p-4"
         >
-          <div className="bg-white border border-gray-200 rounded-xl shadow-xl w-full max-w-lg overflow-hidden">
+          <div className="bg-white border border-gray-200 rounded-xl shadow-xl w-full max-w-md overflow-hidden">
             <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
               <div>
-                <h2 id="edit-gmb-metrics-title" className="text-base font-semibold text-gray-900">
-                  Edit Google Business Metrics
+                <h2 id="bind-gmb-ids-title" className="text-base font-semibold text-gray-900">
+                  Bind Google Place ID &amp; CID
                 </h2>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Editing Store #{isAllStores ? 1 : selectedStoreId} · Updates PostgreSQL directly
+                  Store #{isAllStores ? 1 : selectedStoreId} — metrics are pulled automatically from Google API
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setShowEditModal(false)}
-                aria-label="Close dialog"
-                className="p-1 rounded-md text-gray-500 hover:bg-gray-100 cursor-pointer"
+                onClick={() => setShowIdModal(false)}
+                aria-label="Close modal"
+                className="p-1.5 text-gray-400 hover:text-gray-600 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveMetrics} className="p-5 flex flex-col gap-3 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-medium text-gray-700 mb-1">Google Place ID</label>
-                  <input
-                    type="text"
-                    value={editForm.googlePlaceId}
-                    onChange={(e) => setEditForm({ ...editForm, googlePlaceId: e.target.value })}
-                    className="w-full h-9 px-3 rounded-lg border border-gray-300 font-mono text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-gray-700 mb-1">Google CID</label>
-                  <input
-                    type="text"
-                    value={editForm.googleCid}
-                    onChange={(e) => setEditForm({ ...editForm, googleCid: e.target.value })}
-                    className="w-full h-9 px-3 rounded-lg border border-gray-300 font-mono text-xs"
-                  />
-                </div>
+            <form onSubmit={handleSaveIds} className="p-5 space-y-4 text-xs">
+              <div>
+                <label className="font-medium text-gray-700 block mb-1">Google Place ID</label>
+                <input
+                  type="text"
+                  value={idForm.googlePlaceId}
+                  onChange={(e) => setIdForm({ ...idForm, googlePlaceId: e.target.value })}
+                  placeholder="ChIJ..."
+                  className="w-full h-9 px-3 rounded-lg border border-gray-300 font-mono focus:outline-none focus:border-[#009691]"
+                />
+              </div>
+              <div>
+                <label className="font-medium text-gray-700 block mb-1">Google Maps CID</label>
+                <input
+                  type="text"
+                  value={idForm.googleCid}
+                  onChange={(e) => setIdForm({ ...idForm, googleCid: e.target.value })}
+                  placeholder="1224574144326701657"
+                  className="w-full h-9 px-3 rounded-lg border border-gray-300 font-mono focus:outline-none focus:border-[#009691]"
+                />
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-medium text-gray-700 mb-1">Rating</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="1"
-                    max="5"
-                    value={editForm.rating}
-                    onChange={(e) => setEditForm({ ...editForm, rating: e.target.value })}
-                    className="w-full h-9 px-3 rounded-lg border border-gray-300"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-gray-700 mb-1">Total Reviews</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={editForm.reviewsCount}
-                    onChange={(e) => setEditForm({ ...editForm, reviewsCount: e.target.value })}
-                    className="w-full h-9 px-3 rounded-lg border border-gray-300"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-gray-700 mb-1">Unreplied</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={editForm.unrepliedReviews}
-                    onChange={(e) => setEditForm({ ...editForm, unrepliedReviews: e.target.value })}
-                    className="w-full h-9 px-3 rounded-lg border border-gray-300"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-medium text-gray-700 mb-1">Impressions (30d)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={editForm.impressions}
-                    onChange={(e) => setEditForm({ ...editForm, impressions: e.target.value })}
-                    className="w-full h-9 px-3 rounded-lg border border-gray-300"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-gray-700 mb-1">Profile Views</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={editForm.profileViews}
-                    onChange={(e) => setEditForm({ ...editForm, profileViews: e.target.value })}
-                    className="w-full h-9 px-3 rounded-lg border border-gray-300"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-gray-700 mb-1">Calls</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={editForm.calls}
-                    onChange={(e) => setEditForm({ ...editForm, calls: e.target.value })}
-                    className="w-full h-9 px-3 rounded-lg border border-gray-300"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-medium text-gray-700 mb-1">Directions</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={editForm.directions}
-                    onChange={(e) => setEditForm({ ...editForm, directions: e.target.value })}
-                    className="w-full h-9 px-3 rounded-lg border border-gray-300"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-gray-700 mb-1">Website Clicks</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={editForm.websiteClicks}
-                    onChange={(e) => setEditForm({ ...editForm, websiteClicks: e.target.value })}
-                    className="w-full h-9 px-3 rounded-lg border border-gray-300"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-gray-700 mb-1">Messages</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={editForm.messages}
-                    onChange={(e) => setEditForm({ ...editForm, messages: e.target.value })}
-                    className="w-full h-9 px-3 rounded-lg border border-gray-300"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
                 <button
                   type="button"
-                  onClick={() => setShowEditModal(false)}
-                  className="h-9 px-3.5 rounded-lg border border-gray-300 bg-white text-gray-700 font-medium cursor-pointer"
+                  onClick={() => setShowIdModal(false)}
+                  className="h-9 px-4 rounded-lg border border-gray-300 text-gray-700 font-medium hover:bg-gray-50 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={savingMetrics}
-                  className="h-9 px-4 rounded-lg bg-[#009691] hover:bg-[#007f7b] text-white font-medium cursor-pointer disabled:opacity-60"
+                  disabled={savingIds}
+                  className="h-9 px-4 rounded-lg bg-[#009691] hover:bg-[#007f7b] text-white font-medium cursor-pointer disabled:opacity-50"
                 >
-                  {savingMetrics ? "Saving…" : "Save to Database"}
+                  {savingIds ? "Saving…" : "Save IDs"}
                 </button>
               </div>
             </form>

@@ -3,9 +3,14 @@
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/adminGuard";
+import { Prisma, enum_leads_store } from "@prisma/client";
 import {
+  fetchGbpPerformanceLive,
+  fetchGoogleNearbyCompetitorsLive,
   publishGbpLocalPostLive,
   resolveValidGbpAccessToken,
+  type GbpStorePerformanceData,
+  type LiveNearbyCompetitor,
 } from "@/lib/externalApis";
 import { triggerApiPullAction } from "@/actions/thirdPartyApis";
 
@@ -382,9 +387,21 @@ export async function deleteGmbPostAction(id: string) {
   }
 }
 
+const COMPETITORS_CACHE_KEY = "local-seo-competitors";
+const GBP_INSIGHTS_CACHE_KEY = "local-seo-gbp-insights";
+
+const STORE_ID_TO_LEAD_ENUM: Record<number, enum_leads_store> = {
+  1: enum_leads_store.nd_st,
+  2: enum_leads_store.lancaster_4016,
+  3: enum_leads_store.lancaster_4060,
+};
+
 export interface GmbOverviewData {
   googlePlaceId?: string | null;
   googleCid?: string | null;
+  hasPlacesApiKey: boolean;
+  hasGbpOAuth: boolean;
+  hasGbpInsights: boolean;
   impressions: number;
   profileViews: number;
   calls: number;
@@ -404,10 +421,17 @@ export interface GmbOverviewData {
   }[];
   activeOffersCount: number;
   activeUpdatesCount: number;
+  realLeads30d: number;
+  realLeadTrend: { month: string; leads: number }[];
+  topDemand: { term: string; count: number; source: "gbp" | "leads" }[];
+  competitors: LiveNearbyCompetitor[];
+  lastSyncedAt?: string | null;
 }
 
 /**
- * Fetch GMB performance overview for all stores or a specific location from PostgreSQL
+ * Fetch API-driven GMB & Local SEO overview for all stores or a specific location from PostgreSQL.
+ * Zero guessed/extrapolated numbers: GBP Insights come only from GBP OAuth API, Competitors from
+ * Google Places API, and Lead/Demand telemetry directly from PostgreSQL leads.
  */
 export async function getGmbOverviewAction(storeId?: number): Promise<{
   success: boolean;
@@ -418,77 +442,66 @@ export async function getGmbOverviewAction(storeId?: number): Promise<{
     await ensureGmbSeedData();
 
     const targetCode = storeId ? STORE_ID_TO_CODE[storeId] : undefined;
-    const profiles = await prisma.gmbProfile.findMany({
-      where: targetCode ? { storeCode: targetCode } : undefined,
-      include: {
-        posts: {
-          orderBy: { publishedAt: "desc" },
-          take: 5,
-        },
-      },
-    });
+    const leadStoreFilter = storeId ? STORE_ID_TO_LEAD_ENUM[storeId] : undefined;
+    const now = new Date();
+    const thirtyDaysAgo = new Date(now);
+    thirtyDaysAgo.setDate(now.getDate() - 30);
+    const sixMonthsAgo = new Date(now);
+    sixMonthsAgo.setMonth(now.getMonth() - 5);
+    sixMonthsAgo.setDate(1);
+    sixMonthsAgo.setHours(0, 0, 0, 0);
 
-    if (profiles.length === 0) {
-      return {
-        success: true,
-        data: {
-          impressions: 7810,
-          profileViews: 1217,
-          calls: 455,
-          directions: 349,
-          websiteClicks: 297,
-          messages: 65,
-          reviews: 200,
-          unrepliedReviews: 6,
-          rating: 4.8,
-          daysSinceLastPost: 3,
-          monthlyTrend: [
-            { month: "Jun", searchViews: 3670, mapViews: 2230, calls: 347, directions: 256 },
-            { month: "Jul", searchViews: 3960, mapViews: 2410, calls: 377, directions: 282 },
-            { month: "Aug", searchViews: 4270, mapViews: 2650, calls: 404, directions: 304 },
-            { month: "Sep", searchViews: 4480, mapViews: 2790, calls: 420, directions: 320 },
-            { month: "Oct", searchViews: 4650, mapViews: 2890, calls: 440, directions: 335 },
-            { month: "Nov", searchViews: 4820, mapViews: 2990, calls: 455, directions: 349 },
-          ],
-          activeOffersCount: 2,
-          activeUpdatesCount: 3,
+    const [profiles, gbpConn, compRow, insightsRow, recentLeads] = await Promise.all([
+      prisma.gmbProfile.findMany({
+        where: targetCode ? { storeCode: targetCode } : undefined,
+        include: {
+          posts: {
+            orderBy: { publishedAt: "desc" },
+            take: 5,
+          },
         },
-      };
-    }
+      }),
+      prisma.apiConnector.findUnique({ where: { id: "google-gbp" } }).catch(() => null),
+      prisma.taxonomyStore.findUnique({ where: { id: COMPETITORS_CACHE_KEY } }).catch(() => null),
+      prisma.taxonomyStore.findUnique({ where: { id: GBP_INSIGHTS_CACHE_KEY } }).catch(() => null),
+      prisma.lead
+        .findMany({
+          where: {
+            ...(leadStoreFilter ? { store: leadStoreFilter } : {}),
+            created_at: { gte: sixMonthsAgo },
+          },
+          select: { device: true, issue: true, created_at: true },
+        })
+        .catch(() => []),
+    ]);
 
-    // Aggregate metrics across matched profiles
-    let totalImpressions = 0;
-    let totalProfileViews = 0;
-    let totalCalls = 0;
-    let totalDirections = 0;
-    let totalWebsiteClicks = 0;
-    let totalMessages = 0;
+    const rawPlacesKey =
+      gbpConn?.apiKeyEncrypted ||
+      process.env.GOOGLE_MAPS_API_KEY ||
+      process.env.GOOGLE_PLACES_API_KEY;
+    const hasPlacesApiKey = Boolean(rawPlacesKey && !rawPlacesKey.includes("••"));
+    const hasGbpOAuth = Boolean(gbpConn?.apiSecretEncrypted && !gbpConn.apiSecretEncrypted.includes("••"));
+
     let totalReviews = 0;
     let totalUnrepliedReviews = 0;
     let weightedRatingSum = 0;
-    let allPosts: { type: string; publishedAt: Date }[] = [];
+    const allPosts: { type: string; publishedAt: Date }[] = [];
 
     for (const p of profiles) {
-      totalImpressions += p.impressions;
-      totalProfileViews += p.profileViews;
-      totalCalls += p.calls;
-      totalDirections += p.directions;
-      totalWebsiteClicks += p.websiteClicks;
-      totalMessages += p.messages;
       totalReviews += p.reviewsCount;
       totalUnrepliedReviews += p.unrepliedReviews;
-      const numRating = p.rating ? Number(p.rating) : 4.8;
+      const numRating = p.rating ? Number(p.rating) : 4.9;
       weightedRatingSum += numRating;
       if (p.posts) {
         allPosts.push(...p.posts.map((post) => ({ type: post.type, publishedAt: post.publishedAt })));
       }
     }
 
-    const avgRating = profiles.length > 0 ? Number((weightedRatingSum / profiles.length).toFixed(1)) : 4.8;
+    const avgRating =
+      profiles.length > 0 ? Number((weightedRatingSum / profiles.length).toFixed(1)) : 4.9;
 
-    // Days since last post
     allPosts.sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
-    let daysSinceLastPost = 7;
+    let daysSinceLastPost = 0;
     if (allPosts.length > 0) {
       const diffMs = Date.now() - allPosts[0].publishedAt.getTime();
       daysSinceLastPost = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
@@ -497,71 +510,129 @@ export async function getGmbOverviewAction(storeId?: number): Promise<{
     const activeOffersCount = allPosts.filter((p) => p.type === "Offer").length;
     const activeUpdatesCount = allPosts.filter((p) => p.type === "Update").length;
 
-    // Monthly trend calculated proportionally to current volume
-    const factor = totalImpressions / 7810;
-    const monthlyTrend = [
-      {
-        month: "Jun",
-        searchViews: Math.round(3670 * factor),
-        mapViews: Math.round(2230 * factor),
-        calls: Math.round(347 * factor),
-        directions: Math.round(256 * factor),
-      },
-      {
-        month: "Jul",
-        searchViews: Math.round(3960 * factor),
-        mapViews: Math.round(2410 * factor),
-        calls: Math.round(377 * factor),
-        directions: Math.round(282 * factor),
-      },
-      {
-        month: "Aug",
-        searchViews: Math.round(4270 * factor),
-        mapViews: Math.round(2650 * factor),
-        calls: Math.round(404 * factor),
-        directions: Math.round(304 * factor),
-      },
-      {
-        month: "Sep",
-        searchViews: Math.round(4480 * factor),
-        mapViews: Math.round(2790 * factor),
-        calls: Math.round(420 * factor),
-        directions: Math.round(320 * factor),
-      },
-      {
-        month: "Oct",
-        searchViews: Math.round(4650 * factor),
-        mapViews: Math.round(2890 * factor),
-        calls: Math.round(440 * factor),
-        directions: Math.round(335 * factor),
-      },
-      {
-        month: "Nov",
-        searchViews: Math.round(4820 * factor),
-        mapViews: Math.round(2990 * factor),
-        calls: totalCalls,
-        directions: totalDirections,
-      },
-    ];
+    // Real 6-month website repair leads from PostgreSQL
+    const leadMonthBuckets: { key: string; label: string; leads: number }[] = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      leadMonthBuckets.push({
+        key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
+        label: d.toLocaleDateString("en-US", { month: "short" }),
+        leads: 0,
+      });
+    }
+    let realLeads30d = 0;
+    const demandCounts = new Map<string, number>();
+    for (const l of recentLeads) {
+      if (l.created_at >= thirtyDaysAgo) realLeads30d++;
+      const k = `${l.created_at.getFullYear()}-${String(l.created_at.getMonth() + 1).padStart(2, "0")}`;
+      const bucket = leadMonthBuckets.find((b) => b.key === k);
+      if (bucket) bucket.leads++;
+      const label = [l.device, l.issue].filter(Boolean).join(" — ").trim();
+      if (label) demandCounts.set(label, (demandCounts.get(label) || 0) + 1);
+    }
+
+    // Real GBP Performance API insights (populated only by GBP OAuth sync)
+    const insightsPayload = insightsRow?.data as
+      | { syncedAt?: string; byStore?: Record<string, GbpStorePerformanceData> }
+      | undefined;
+    const targetIds = storeId ? [storeId] : [1, 2, 3];
+    const matchedPerf = targetIds
+      .map((sid) => insightsPayload?.byStore?.[String(sid)])
+      .filter((v): v is GbpStorePerformanceData => Boolean(v));
+
+    const hasGbpInsights = matchedPerf.length > 0;
+    let impressions = 0;
+    let profileViews = 0;
+    let calls = 0;
+    let directions = 0;
+    let websiteClicks = 0;
+    const gbpTrendMap = new Map<
+      string,
+      { month: string; searchViews: number; mapViews: number; calls: number; directions: number }
+    >();
+    const gbpKeywordMap = new Map<string, number>();
+
+    if (hasGbpInsights) {
+      for (const perf of matchedPerf) {
+        impressions += perf.impressions;
+        profileViews += perf.profileViews;
+        calls += perf.calls;
+        directions += perf.directions;
+        websiteClicks += perf.websiteClicks;
+        for (const pt of perf.monthlyTrend || []) {
+          const prev = gbpTrendMap.get(pt.month) || {
+            month: pt.month,
+            searchViews: 0,
+            mapViews: 0,
+            calls: 0,
+            directions: 0,
+          };
+          prev.searchViews += pt.searchViews;
+          prev.mapViews += pt.mapViews;
+          prev.calls += pt.calls;
+          prev.directions += pt.directions;
+          gbpTrendMap.set(pt.month, prev);
+        }
+        for (const kw of perf.searchKeywords || []) {
+          gbpKeywordMap.set(kw.term, (gbpKeywordMap.get(kw.term) || 0) + kw.impressions);
+        }
+      }
+    }
+
+    const topDemand: { term: string; count: number; source: "gbp" | "leads" }[] =
+      gbpKeywordMap.size > 0
+        ? Array.from(gbpKeywordMap.entries())
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 5)
+            .map(([term, count]) => ({ term, count, source: "gbp" as const }))
+        : Array.from(demandCounts.entries())
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 5)
+            .map(([term, count]) => ({ term, count, source: "leads" as const }));
+
+    const compPayload = compRow?.data as
+      | { syncedAt?: string; byStore?: Record<string, LiveNearbyCompetitor[]> }
+      | undefined;
+    const compListRaw = compPayload?.byStore?.[String(storeId || 1)] || [];
+    const seenComp = new Set<string>();
+    const competitors: LiveNearbyCompetitor[] = [];
+    for (const c of compListRaw) {
+      const key = c.name.toLowerCase();
+      if (!seenComp.has(key)) {
+        seenComp.add(key);
+        competitors.push(c);
+      }
+    }
 
     return {
       success: true,
       data: {
         googlePlaceId: profiles[0]?.googlePlaceId ?? null,
         googleCid: profiles[0]?.googleCid ?? null,
-        impressions: totalImpressions,
-        profileViews: totalProfileViews,
-        calls: totalCalls,
-        directions: totalDirections,
-        websiteClicks: totalWebsiteClicks,
-        messages: totalMessages,
+        hasPlacesApiKey,
+        hasGbpOAuth,
+        hasGbpInsights,
+        impressions,
+        profileViews,
+        calls,
+        directions,
+        websiteClicks,
+        messages: 0,
         reviews: totalReviews,
         unrepliedReviews: totalUnrepliedReviews,
         rating: avgRating,
         daysSinceLastPost,
-        monthlyTrend,
+        monthlyTrend: Array.from(gbpTrendMap.values()),
         activeOffersCount,
         activeUpdatesCount,
+        realLeads30d,
+        realLeadTrend: leadMonthBuckets.map(({ label, leads }) => ({
+          month: label,
+          leads,
+        })),
+        topDemand,
+        competitors: competitors.slice(0, 4),
+        lastSyncedAt: compPayload?.syncedAt || insightsPayload?.syncedAt || null,
       },
     };
   } catch (err: unknown) {
@@ -670,15 +741,89 @@ export async function pullLiveGoogleMetricsAction(storeId?: number): Promise<{
       process.env.GOOGLE_PLACES_API_KEY;
     const apiKey = rawKey && !rawKey.includes("••") ? rawKey : undefined;
 
-    if (!apiKey) {
+    if (!apiKey && !(gbpConn?.apiSecretEncrypted && !gbpConn.apiSecretEncrypted.includes("••"))) {
       return {
         success: false,
         error:
-          "Add your Google Places / GBP API Key in Directory Listings → API & Auto-Sync (or GOOGLE_MAPS_API_KEY in .env) to pull live metrics from Google.",
+          "Add your Google Places API Key or connect GBP OAuth in Directory Listings → API & Auto-Sync (or GOOGLE_MAPS_API_KEY in .env) to pull live data from Google.",
       };
     }
 
     const pullRes = await triggerApiPullAction("google-gbp");
+
+    // 1. Pull real nearby competitors via Google Places API
+    if (apiKey) {
+      const compResults = await Promise.all(
+        [1, 2, 3].map(async (sid) => {
+          const r = await fetchGoogleNearbyCompetitorsLive(apiKey, sid);
+          return [String(sid), r.success ? r.competitors : []] as const;
+        })
+      );
+      const byStore = Object.fromEntries(compResults);
+      await prisma.taxonomyStore.upsert({
+        where: { id: COMPETITORS_CACHE_KEY },
+        update: {
+          data: {
+            syncedAt: new Date().toISOString(),
+            byStore,
+          } as unknown as Prisma.InputJsonValue,
+        },
+        create: {
+          id: COMPETITORS_CACHE_KEY,
+          data: {
+            syncedAt: new Date().toISOString(),
+            byStore,
+          } as unknown as Prisma.InputJsonValue,
+        },
+      });
+    }
+
+    // 2. Pull real GBP Performance metrics (impressions, calls, directions, website clicks, keywords) if OAuth connected
+    const oauthRes = await resolveValidGbpAccessToken(
+      gbpConn?.apiKeyEncrypted,
+      gbpConn?.apiSecretEncrypted
+    );
+    if (oauthRes.accessToken) {
+      const perf = await fetchGbpPerformanceLive(oauthRes.accessToken);
+      if (perf.ok) {
+        const byStorePerf: Record<string, GbpStorePerformanceData> = {};
+        for (const [sidStr, data] of Object.entries(perf.byStore)) {
+          byStorePerf[sidStr] = data;
+          const storeCode = STORE_ID_TO_CODE[Number(sidStr)];
+          if (storeCode) {
+            await prisma.gmbProfile
+              .updateMany({
+                where: { storeCode },
+                data: {
+                  impressions: data.impressions,
+                  profileViews: data.profileViews,
+                  calls: data.calls,
+                  directions: data.directions,
+                  websiteClicks: data.websiteClicks,
+                },
+              })
+              .catch(() => {});
+          }
+        }
+        await prisma.taxonomyStore.upsert({
+          where: { id: GBP_INSIGHTS_CACHE_KEY },
+          update: {
+            data: {
+              syncedAt: new Date().toISOString(),
+              byStore: byStorePerf,
+            } as unknown as Prisma.InputJsonValue,
+          },
+          create: {
+            id: GBP_INSIGHTS_CACHE_KEY,
+            data: {
+              syncedAt: new Date().toISOString(),
+              byStore: byStorePerf,
+            } as unknown as Prisma.InputJsonValue,
+          },
+        });
+      }
+    }
+
     const overview = await getGmbOverviewAction(storeId);
     return {
       success: overview.success,

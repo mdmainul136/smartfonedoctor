@@ -1312,3 +1312,338 @@ export async function checkUrlReachableLive(url: string): Promise<{
     };
   }
 }
+
+export interface LiveNearbyCompetitor {
+  name: string;
+  address: string;
+  rating: number | null;
+  reviewsCount: number;
+  mapsUrl?: string;
+}
+
+/**
+ * Fetch real nearby phone/electronics repair competitors around a store via Google Places API (New).
+ */
+export async function fetchGoogleNearbyCompetitorsLive(
+  apiKey: string,
+  storeId: number
+): Promise<{
+  success: boolean;
+  competitors: LiveNearbyCompetitor[];
+  error?: string;
+}> {
+  const store = PHILLY_STORES[storeId] || PHILLY_STORES[1];
+  const cleanKey = apiKey.trim();
+  if (!cleanKey) {
+    return { success: false, competitors: [], error: "Missing Google API key" };
+  }
+
+  try {
+    const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": cleanKey,
+        "X-Goog-FieldMask":
+          "places.id,places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.googleMapsUri",
+      },
+      body: JSON.stringify({
+        textQuery: `phone and electronics repair near ${store.address}`,
+        maxResultCount: 10,
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    });
+
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => "");
+      return {
+        success: false,
+        competitors: [],
+        error: `Google Places HTTP ${res.status}: ${errBody.slice(0, 120)}`,
+      };
+    }
+
+    const data = (await res.json()) as {
+      places?: Array<{
+        displayName?: { text?: string };
+        formattedAddress?: string;
+        rating?: number;
+        userRatingCount?: number;
+        googleMapsUri?: string;
+      }>;
+    };
+
+    const competitors: LiveNearbyCompetitor[] = [];
+    for (const p of data.places || []) {
+      const name = p.displayName?.text?.trim() || "";
+      const addr = p.formattedAddress?.trim() || "";
+      const nameLower = name.toLowerCase();
+      const addrLower = addr.toLowerCase();
+      // Exclude SmartFoneDoctor's own branches
+      if (
+        nameLower.includes("smartfone") ||
+        nameLower.includes("smart fone") ||
+        addrLower.includes("33 s 52nd") ||
+        addrLower.includes("4016 lancaster") ||
+        addrLower.includes("4060 lancaster")
+      ) {
+        continue;
+      }
+      if (!name) continue;
+      competitors.push({
+        name,
+        address: addr,
+        rating: typeof p.rating === "number" ? Number(p.rating.toFixed(1)) : null,
+        reviewsCount: typeof p.userRatingCount === "number" ? p.userRatingCount : 0,
+        mapsUrl: p.googleMapsUri,
+      });
+      if (competitors.length >= 4) break;
+    }
+
+    return { success: true, competitors };
+  } catch (err) {
+    return {
+      success: false,
+      competitors: [],
+      error: err instanceof Error ? err.message : "Failed to fetch nearby competitors",
+    };
+  }
+}
+
+export interface GbpStorePerformanceData {
+  impressions: number;
+  profileViews: number;
+  calls: number;
+  directions: number;
+  websiteClicks: number;
+  monthlyTrend: {
+    month: string;
+    searchViews: number;
+    mapViews: number;
+    calls: number;
+    directions: number;
+  }[];
+  searchKeywords: { term: string; impressions: number }[];
+}
+
+/**
+ * Fetch real Google Business Profile Performance API metrics (impressions, calls, directions,
+ * website clicks, 6-month trend, and search keywords) using a valid GBP OAuth access token.
+ */
+export async function fetchGbpPerformanceLive(accessToken: string): Promise<{
+  ok: boolean;
+  byStore: Record<number, GbpStorePerformanceData>;
+  error?: string;
+}> {
+  try {
+    const acctRes = await fetch(
+      "https://mybusinessaccountmanagement.googleapis.com/v1/accounts",
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+      }
+    );
+    if (!acctRes.ok) {
+      return { ok: false, byStore: {}, error: `GBP Accounts HTTP ${acctRes.status}` };
+    }
+    const acctJson = (await acctRes.json().catch(() => ({}))) as {
+      accounts?: Array<{ name?: string }>;
+    };
+
+    const matchedLocs: Array<{ storeId: number; locName: string }> = [];
+    for (const acct of acctJson.accounts || []) {
+      if (!acct.name) continue;
+      const locRes = await fetch(
+        `https://mybusinessbusinessinformation.googleapis.com/v1/${acct.name}/locations?readMask=name,storefrontAddress`,
+        {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          cache: "no-store",
+          signal: AbortSignal.timeout(8000),
+        }
+      ).catch(() => null);
+      if (!locRes?.ok) continue;
+      const locJson = (await locRes.json().catch(() => ({}))) as {
+        locations?: Array<{
+          name?: string;
+          storefrontAddress?: { addressLines?: string[] };
+        }>;
+      };
+      for (const loc of locJson.locations || []) {
+        if (!loc.name) continue;
+        const addr = (loc.storefrontAddress?.addressLines || []).join(" ").toLowerCase();
+        for (const [sidStr, store] of Object.entries(PHILLY_STORES)) {
+          if (addr.includes(store.streetNumber)) {
+            matchedLocs.push({ storeId: Number(sidStr), locName: loc.name });
+          }
+        }
+      }
+    }
+
+    if (matchedLocs.length === 0) {
+      return { ok: false, byStore: {}, error: "No matching GBP locations found on OAuth account." };
+    }
+
+    const end = new Date();
+    const start = new Date();
+    start.setDate(end.getDate() - 180);
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(end.getDate() - 30);
+
+    const fmtDate = (d: Date) =>
+      `startDate.year=${d.getUTCFullYear()}&startDate.month=${d.getUTCMonth() + 1}&startDate.day=${d.getUTCDate()}`;
+    const fmtEnd = (d: Date) =>
+      `endDate.year=${d.getUTCFullYear()}&endDate.month=${d.getUTCMonth() + 1}&endDate.day=${d.getUTCDate()}`;
+
+    const metrics = [
+      "BUSINESS_IMPRESSIONS_DESKTOP_SEARCH",
+      "BUSINESS_IMPRESSIONS_MOBILE_SEARCH",
+      "BUSINESS_IMPRESSIONS_DESKTOP_MAPS",
+      "BUSINESS_IMPRESSIONS_MOBILE_MAPS",
+      "CALL_CLICKS",
+      "WEBSITE_CLICKS",
+      "BUSINESS_DIRECTION_REQUESTS",
+    ];
+    const metricsQuery = metrics.map((m) => `dailyMetrics=${m}`).join("&");
+
+    const byStore: Record<number, GbpStorePerformanceData> = {};
+
+    for (const { storeId, locName } of matchedLocs) {
+      const perfUrl = `https://businessprofileperformance.googleapis.com/v1/${locName}:fetchMultiDailyMetricsTimeSeries?${metricsQuery}&dailyRange.${fmtDate(
+        start
+      )}&dailyRange.${fmtEnd(end)}`;
+
+      const perfRes = await fetch(perfUrl, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(10000),
+      }).catch(() => null);
+
+      if (!perfRes?.ok) continue;
+
+      const perfJson = (await perfRes.json().catch(() => ({}))) as {
+        multiDailyMetricTimeSeries?: Array<{
+          dailyMetricTimeSeries?: Array<{
+            dailyMetric?: string;
+            timeSeries?: {
+              datedValues?: Array<{
+                date?: { year?: number; month?: number; day?: number };
+                value?: string;
+              }>;
+            };
+          }>;
+        }>;
+      };
+
+      const monthMap = new Map<
+        string,
+        { label: string; searchViews: number; mapViews: number; calls: number; directions: number }
+      >();
+      let impressions30 = 0;
+      let calls30 = 0;
+      let directions30 = 0;
+      let websiteClicks30 = 0;
+
+      for (const group of perfJson.multiDailyMetricTimeSeries || []) {
+        for (const series of group.dailyMetricTimeSeries || []) {
+          const metricName = series.dailyMetric || "";
+          for (const pt of series.timeSeries?.datedValues || []) {
+            const val = Number(pt.value || 0);
+            if (!Number.isFinite(val) || !pt.date?.year || !pt.date?.month || !pt.date?.day) continue;
+            const dt = new Date(Date.UTC(pt.date.year, pt.date.month - 1, pt.date.day));
+            const ymKey = `${pt.date.year}-${String(pt.date.month).padStart(2, "0")}`;
+            const label = dt.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
+            const bucket = monthMap.get(ymKey) || {
+              label,
+              searchViews: 0,
+              mapViews: 0,
+              calls: 0,
+              directions: 0,
+            };
+
+            const is30d = dt >= thirtyDaysAgo;
+            if (
+              metricName === "BUSINESS_IMPRESSIONS_DESKTOP_SEARCH" ||
+              metricName === "BUSINESS_IMPRESSIONS_MOBILE_SEARCH"
+            ) {
+              bucket.searchViews += val;
+              if (is30d) impressions30 += val;
+            } else if (
+              metricName === "BUSINESS_IMPRESSIONS_DESKTOP_MAPS" ||
+              metricName === "BUSINESS_IMPRESSIONS_MOBILE_MAPS"
+            ) {
+              bucket.mapViews += val;
+              if (is30d) impressions30 += val;
+            } else if (metricName === "CALL_CLICKS") {
+              bucket.calls += val;
+              if (is30d) calls30 += val;
+            } else if (metricName === "BUSINESS_DIRECTION_REQUESTS") {
+              bucket.directions += val;
+              if (is30d) directions30 += val;
+            } else if (metricName === "WEBSITE_CLICKS" && is30d) {
+              websiteClicks30 += val;
+            }
+            monthMap.set(ymKey, bucket);
+          }
+        }
+      }
+
+      const monthlyTrend = Array.from(monthMap.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .slice(-6)
+        .map(([, v]) => ({
+          month: v.label,
+          searchViews: v.searchViews,
+          mapViews: v.mapViews,
+          calls: v.calls,
+          directions: v.directions,
+        }));
+
+      // Optional: fetch real search keywords from GBP Performance API
+      const searchKeywords: { term: string; impressions: number }[] = [];
+      const kwUrl = `https://businessprofileperformance.googleapis.com/v1/${locName}/searchkeywords/impressions/monthly?monthlyRange.startMonth.year=${end.getUTCFullYear()}&monthlyRange.startMonth.month=${Math.max(
+        1,
+        end.getUTCMonth()
+      )}&monthlyRange.endMonth.year=${end.getUTCFullYear()}&monthlyRange.endMonth.month=${
+        end.getUTCMonth() + 1
+      }&pageSize=6`;
+      const kwRes = await fetch(kwUrl, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(6000),
+      }).catch(() => null);
+      if (kwRes?.ok) {
+        const kwJson = (await kwRes.json().catch(() => ({}))) as {
+          searchKeywordsCounts?: Array<{
+            searchKeyword?: string;
+            insightsValue?: { value?: string; threshold?: string };
+          }>;
+        };
+        for (const kw of kwJson.searchKeywordsCounts || []) {
+          if (!kw.searchKeyword) continue;
+          const imp = Number(kw.insightsValue?.value || kw.insightsValue?.threshold || 0);
+          searchKeywords.push({ term: kw.searchKeyword, impressions: imp });
+        }
+      }
+
+      byStore[storeId] = {
+        impressions: impressions30,
+        profileViews: impressions30,
+        calls: calls30,
+        directions: directions30,
+        websiteClicks: websiteClicks30,
+        monthlyTrend,
+        searchKeywords,
+      };
+    }
+
+    return { ok: Object.keys(byStore).length > 0, byStore };
+  } catch (err) {
+    return {
+      ok: false,
+      byStore: {},
+      error: err instanceof Error ? err.message : "GBP Performance API error",
+    };
+  }
+}
