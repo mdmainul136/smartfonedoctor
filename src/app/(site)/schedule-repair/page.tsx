@@ -32,12 +32,12 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   if (deviceName) {
     const title = `${deviceName} Repair in Philadelphia | Schedule Online | SmartFoneDoctor`;
     const description = `Fast same-day ${deviceName} repair in Philadelphia, PA. Free upfront diagnostics, 90-day warranty, OEM-grade parts, and zero data loss. Walk-ins welcome at 33 S 52nd St.`;
-    const canonical = `/schedule-repair?device=${encodeURIComponent(query)}`;
+    const canonical = "/schedule-repair";
     return {
       title: brandTitle(title),
       description,
       alternates: {
-        canonical: `https://smartfonedoctor.com${canonical}`,
+        canonical: "https://smartfonedoctor.com/schedule-repair",
       },
       ...buildSocialMetadata({
         title,

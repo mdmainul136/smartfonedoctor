@@ -3,6 +3,57 @@ import type { NextRequest } from "next/server";
 
 export const SESSION_COOKIE_NAME = "sfd_admin_session";
 
+interface RedirectRule {
+  sourceUrl: string;
+  targetUrl: string;
+  statusCode: number;
+}
+
+const REDIRECT_CACHE_TTL_MS = 5_000;
+let cachedRules: Map<string, RedirectRule> | null = null;
+let cachedAt = 0;
+
+function normalizePath(p: string): string {
+  const trimmed = (p || "").trim();
+  if (!trimmed) return "/";
+  const withSlash = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+  return withSlash.length > 1 ? withSlash.replace(/\/+$/, "").toLowerCase() : "/";
+}
+
+async function getActiveRedirectMap(request: NextRequest): Promise<Map<string, RedirectRule>> {
+  const now = Date.now();
+  if (cachedRules && now - cachedAt < REDIRECT_CACHE_TTL_MS) {
+    return cachedRules;
+  }
+
+  const port = process.env.PORT || "3000";
+  const internalUrl = `http://127.0.0.1:${port}/api/redirects`;
+  const fallbackUrl = new URL("/api/redirects", request.nextUrl.origin).toString();
+
+  for (const url of [internalUrl, fallbackUrl]) {
+    try {
+      const res = await fetch(url, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(1200),
+      });
+      if (!res.ok) continue;
+      const data = (await res.json()) as { rules?: RedirectRule[] };
+      const map = new Map<string, RedirectRule>();
+      for (const r of data.rules ?? []) {
+        if (!r.sourceUrl || !r.targetUrl) continue;
+        map.set(normalizePath(r.sourceUrl), r);
+      }
+      cachedRules = map;
+      cachedAt = now;
+      return map;
+    } catch {
+      // Try fallback origin or return stale/empty map without blocking requests
+    }
+  }
+
+  return cachedRules ?? new Map();
+}
+
 function getCanonicalOrigin(request: NextRequest): string {
   const forwardedHost = request.headers.get("x-forwarded-host");
   const forwardedProto = request.headers.get("x-forwarded-proto") || "https";
@@ -19,7 +70,7 @@ function getCanonicalOrigin(request: NextRequest): string {
   return new URL(request.url).origin;
 }
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const rawPath = new URL(request.url).pathname;
 
@@ -47,7 +98,34 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(redirectUrl);
   }
 
-  // Auto-login redirect disabled: Users visiting /sign-in or /login always see the sign-in page
+  // 2. Check Admin SEO Redirect Table BEFORE Next.js page routing
+  const skipRedirectCheck =
+    isProtectedRoute ||
+    pathname.startsWith("/api/") ||
+    pathname.startsWith("/uploads/") ||
+    pathname === "/sign-in" ||
+    pathname === "/login";
+
+  if (!skipRedirectCheck) {
+    const rules = await getActiveRedirectMap(request);
+    const norm = normalizePath(pathname);
+    const match = rules.get(norm);
+    if (match) {
+      const rawTarget = match.targetUrl.trim();
+      const isAbsolute = /^https?:\/\//i.test(rawTarget);
+      const targetDest = isAbsolute
+        ? new URL(rawTarget)
+        : new URL(rawTarget.startsWith("/") ? rawTarget : `/${rawTarget}`, getCanonicalOrigin(request));
+
+      if (isAbsolute || normalizePath(targetDest.pathname) !== norm) {
+        const code = [301, 302, 307, 308].includes(match.statusCode)
+          ? match.statusCode
+          : 301;
+        return NextResponse.redirect(targetDest, code);
+      }
+    }
+  }
+
   return NextResponse.next();
 }
 
