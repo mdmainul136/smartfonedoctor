@@ -194,6 +194,13 @@ export default function NavigationBuilderPage() {
 
         <div className="flex items-center gap-2">
           <Link
+            href="/admin/footer"
+            className="h-[34px] px-3.5 rounded-[6px] border border-[#d1d5db] bg-white hover:bg-gray-50 text-[12px] font-medium text-[#111111] inline-flex items-center gap-1.5 shadow-2xs transition-colors"
+          >
+            <span>Footer &amp; Links</span>
+            <ExternalLink className="w-3.5 h-3.5 text-gray-500" />
+          </Link>
+          <Link
             href="/"
             target="_blank"
             className="h-[34px] px-3.5 rounded-[6px] border border-[#d1d5db] bg-white hover:bg-gray-50 text-[12px] font-medium text-[#111111] inline-flex items-center gap-1.5 shadow-2xs transition-colors"

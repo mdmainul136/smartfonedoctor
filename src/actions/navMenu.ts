@@ -4,11 +4,13 @@ import { revalidatePath } from "next/cache";
 import prisma from "@/lib/prisma";
 import { DEFAULT_NAV_MENU, type NavMenuConfig } from "@/lib/navMenuData";
 import { DEFAULT_MEGA_MENU_CONFIG, type MegaMenuConfig } from "@/lib/megaMenuData";
+import { DEFAULT_FOOTER_CONFIG, type FooterConfig } from "@/lib/footerMenuData";
 import { Prisma } from "@prisma/client";
-import { requireAdmin, requirePublisher } from "@/lib/adminGuard";
+import { requirePublisher } from "@/lib/adminGuard";
 
 const MENU_DOC_ID = "default_header_menu";
 const MEGA_MENU_DOC_ID = "mega_menu";
+const FOOTER_MENU_DOC_ID = "default_footer_menu";
 
 /** Server Action: Fetch Navigation Menu from PostgreSQL */
 export async function getNavMenuAction(): Promise<{
@@ -119,5 +121,94 @@ export async function saveMegaMenuAction(config: MegaMenuConfig): Promise<{ succ
   } catch (err) {
     console.error("[saveMegaMenuAction] Error:", err);
     return { success: false, error: err instanceof Error ? err.message : "Failed to save mega menu" };
+  }
+}
+
+/** Server Action: Fetch Footer Menu & Links from PostgreSQL */
+export async function getFooterMenuAction(): Promise<{
+  success: boolean;
+  footer: FooterConfig;
+  error?: string;
+}> {
+  try {
+    const existing = await prisma.navMenu.findUnique({
+      where: { id: FOOTER_MENU_DOC_ID },
+    });
+
+    if (existing && existing.config) {
+      const parsed = existing.config as unknown as Partial<FooterConfig>;
+      return {
+        success: true,
+        footer: {
+          ...DEFAULT_FOOTER_CONFIG,
+          ...parsed,
+          columns: Array.isArray(parsed.columns)
+            ? parsed.columns
+            : DEFAULT_FOOTER_CONFIG.columns,
+          policyLinks: Array.isArray(parsed.policyLinks)
+            ? parsed.policyLinks
+            : DEFAULT_FOOTER_CONFIG.policyLinks,
+          badges: Array.isArray(parsed.badges)
+            ? parsed.badges
+            : DEFAULT_FOOTER_CONFIG.badges,
+          cta: parsed.cta
+            ? { ...DEFAULT_FOOTER_CONFIG.cta, ...parsed.cta }
+            : DEFAULT_FOOTER_CONFIG.cta,
+        },
+      };
+    }
+
+    await prisma.navMenu.upsert({
+      where: { id: FOOTER_MENU_DOC_ID },
+      update: {},
+      create: {
+        id: FOOTER_MENU_DOC_ID,
+        name: "Site Footer Navigation",
+        config: DEFAULT_FOOTER_CONFIG as unknown as Prisma.InputJsonValue,
+      },
+    });
+
+    return { success: true, footer: DEFAULT_FOOTER_CONFIG };
+  } catch (err) {
+    console.error("[getFooterMenuAction] Error:", err);
+    return {
+      success: false,
+      footer: DEFAULT_FOOTER_CONFIG,
+      error: err instanceof Error ? err.message : "Failed to load footer configuration",
+    };
+  }
+}
+
+/** Server Action: Save Footer Menu & Links into PostgreSQL (admin/publisher only) */
+export async function saveFooterMenuAction(config: FooterConfig): Promise<{
+  success: boolean;
+  error?: string;
+}> {
+  try {
+    await requirePublisher();
+    if (!config || !Array.isArray(config.columns)) {
+      return { success: false, error: "Invalid footer configuration." };
+    }
+
+    await prisma.navMenu.upsert({
+      where: { id: FOOTER_MENU_DOC_ID },
+      update: {
+        config: config as unknown as Prisma.InputJsonValue,
+      },
+      create: {
+        id: FOOTER_MENU_DOC_ID,
+        name: "Site Footer Navigation",
+        config: config as unknown as Prisma.InputJsonValue,
+      },
+    });
+
+    revalidatePath("/", "layout");
+    return { success: true };
+  } catch (err) {
+    console.error("[saveFooterMenuAction] Error:", err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to save footer configuration",
+    };
   }
 }

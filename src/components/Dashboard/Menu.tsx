@@ -23,6 +23,7 @@ import { LayoutTemplate, LifeBuoy, CircleDollarSign,
   Settings,
   LogOut,
   ChevronDown,
+  Columns3,
   LucideIcon,
   FileCode2,
 } from "lucide-react";
@@ -134,6 +135,12 @@ const menuItems: { title: string; items: MenuLink[] }[] = [
         icon: Globe,
         label: "Navigation & Menus",
         href: "/admin/navigation",
+        visible: ["admin"],
+      },
+      {
+        icon: Columns3,
+        label: "Footer & Links",
+        href: "/admin/footer",
         visible: ["admin"],
       },
       {

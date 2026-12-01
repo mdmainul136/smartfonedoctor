@@ -4,7 +4,11 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { MapPin, Phone, Clock, ArrowRight } from "lucide-react";
-import { twitterHandleToUrl, useSiteBrand } from "@/components/site/SiteBrandContext";
+import {
+  twitterHandleToUrl,
+  useFooterConfig,
+  useSiteBrand,
+} from "@/components/site/SiteBrandContext";
 
 const ICON_PATHS = {
   Facebook:
@@ -21,13 +25,47 @@ const linkClass =
 const headingClass =
   "text-[15px] font-bold text-white mb-3 sm:mb-4 tracking-tight";
 
+function FooterNavLink({
+  href,
+  label,
+  openInNewTab,
+  className,
+}: {
+  href: string;
+  label: string;
+  openInNewTab?: boolean;
+  className: string;
+}) {
+  const safeHref = href?.trim() || "/";
+  const isExternal = openInNewTab || /^https?:\/\//i.test(safeHref);
+  if (isExternal) {
+    return (
+      <a
+        href={safeHref}
+        target={openInNewTab ? "_blank" : undefined}
+        rel={openInNewTab ? "noopener noreferrer" : undefined}
+        className={className}
+      >
+        {label}
+      </a>
+    );
+  }
+  return (
+    <Link href={safeHref} className={className}>
+      {label}
+    </Link>
+  );
+}
+
 export default function Footer() {
   const brand = useSiteBrand();
+  const footer = useFooterConfig();
+
   const phoneDisplay = brand.contactPhone.trim() || "(215) 598-2090";
   const phoneDigits = phoneDisplay.replace(/[^\d+]/g, "") || "2155982090";
-  const addressLine = [brand.streetAddress.trim(), brand.cityStateZip.trim()]
-    .filter(Boolean)
-    .join(", ") || "33 S 52nd St, Philadelphia, PA 19139";
+  const addressLine =
+    [brand.streetAddress.trim(), brand.cityStateZip.trim()].filter(Boolean).join(", ") ||
+    "33 S 52nd St, Philadelphia, PA 19139";
   const hoursLine = brand.businessHours.trim() || "Mon–Sat: 10:00 AM – 7:00 PM";
 
   const twitterUrl = twitterHandleToUrl(brand.twitterHandle);
@@ -38,14 +76,15 @@ export default function Footer() {
     { name: "YouTube", href: brand.youtubeUrl.trim(), path: ICON_PATHS.YouTube },
   ].filter((s) => Boolean(s.href));
 
+  const columns = footer.columns || [];
+  const lastColIndex = columns.length - 1;
+
   return (
     <footer className="bg-[#fcfcfc] pt-12 pb-8 sm:pb-12 px-4 sm:px-6 lg:px-8 border-t border-neutral-200/50">
       <div className="max-w-[1280px] mx-auto flex flex-col gap-4">
-
-        {/* ===== 1. MAIN DARK CARD (4-Column Layout) ===== */}
+        {/* ===== 1. MAIN DARK CARD ===== */}
         <div className="bg-[#111315] text-white rounded-2xl sm:rounded-[20px] border border-neutral-800/80 w-full p-6 sm:p-8 lg:p-10 shadow-sm">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-10">
-
             {/* Column 1: Brand & Contact (4 Columns on Desktop) */}
             <div className="col-span-1 md:col-span-12 lg:col-span-4 flex flex-col justify-between gap-5">
               <div className="space-y-3">
@@ -60,16 +99,17 @@ export default function Footer() {
                   />
                   <div className="flex flex-col">
                     <span className="text-[15px] font-bold tracking-tight text-white group-hover:text-sfd-teal transition-colors">
-                      SMARTFONE DOCTOR
+                      {brand.siteName.toUpperCase() || "SMARTFONE DOCTOR"}
                     </span>
                     <span className="text-[11px] text-neutral-400 tracking-wider uppercase font-medium">
-                      by Certified Tech
+                      {footer.brandSubtitle || "by Certified Tech"}
                     </span>
                   </div>
                 </Link>
 
                 <p className="text-[13px] text-neutral-400 leading-relaxed max-w-sm">
-                  Philadelphia&apos;s trusted experts for fast, same-day device repairs.
+                  {footer.brandTagline ||
+                    "Philadelphia's trusted experts for fast, same-day device repairs."}
                 </p>
               </div>
 
@@ -77,13 +117,16 @@ export default function Footer() {
               <div className="space-y-2 text-[13px] text-neutral-300 pt-3 border-t border-neutral-800/80">
                 <div className="flex items-start gap-2.5">
                   <MapPin className="w-4 h-4 text-sfd-teal shrink-0 mt-0.5" />
-                  <Link href="/locations/i/book-repair" className="hover:text-sfd-teal transition-colors">
+                  <Link href="/locations" className="hover:text-sfd-teal transition-colors">
                     {addressLine}
                   </Link>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <Phone className="w-4 h-4 text-sfd-teal shrink-0" />
-                  <a href={`tel:${phoneDigits}`} className="hover:text-sfd-teal transition-colors font-medium">
+                  <a
+                    href={`tel:${phoneDigits}`}
+                    className="hover:text-sfd-teal transition-colors font-medium"
+                  >
                     {phoneDisplay}
                   </a>
                 </div>
@@ -94,65 +137,53 @@ export default function Footer() {
               </div>
             </div>
 
-            {/* Column 2: Repair Services (3 Columns on Desktop) */}
-            <nav aria-label="Repair services" className="col-span-1 md:col-span-4 lg:col-span-3">
-              <h2 className={headingClass}>Repair Services</h2>
-              <ul className="space-y-1">
-                <li><Link href="/repairs/smartphone/iphone-repair" className={linkClass}>iPhone Repair</Link></li>
-                <li><Link href="/repairs/smartphone" className={linkClass}>Smartphone Repair</Link></li>
-                <li><Link href="/repairs/computer/imac-repair" className={linkClass}>Mac Repair</Link></li>
-                <li><Link href="/repairs/computer" className={linkClass}>Laptop/Computer Repair</Link></li>
-                <li><Link href="/repairs/tablet" className={linkClass}>Tablet Repair</Link></li>
-                <li><Link href="/repairs/tablet/ipad-repair" className={linkClass}>iPad Repair</Link></li>
-              </ul>
-            </nav>
+            {/* Dynamic Menu Link Columns (3-col default, adapts cleanly) */}
+            <div className="col-span-1 md:col-span-12 lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+              {columns.map((col, idx) => {
+                const showCtaHere = idx === lastColIndex && footer.cta?.enabled;
+                return (
+                  <div
+                    key={col.id}
+                    className="flex flex-col justify-between gap-6"
+                  >
+                    <nav aria-label={col.title}>
+                      <h2 className={headingClass}>{col.title}</h2>
+                      <ul className="space-y-1">
+                        {col.links.map((item) => (
+                          <li key={item.id}>
+                            <FooterNavLink
+                              href={item.href}
+                              label={item.label}
+                              openInNewTab={item.openInNewTab}
+                              className={linkClass}
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    </nav>
 
-            {/* Column 3: Information (2 Columns on Desktop) */}
-            <nav aria-label="Information" className="col-span-1 md:col-span-3 lg:col-span-2">
-              <h2 className={headingClass}>Information</h2>
-              <ul className="space-y-1">
-                <li><Link href="/about" className={linkClass}>About Us</Link></li>
-                <li><Link href="/locations/i/book-repair" className={linkClass}>Locations</Link></li>
-                <li><Link href="/common-issues" className={linkClass}>Common Issues</Link></li>
-                <li><Link href="/faq" className={linkClass}>FAQ</Link></li>
-                <li><Link href="/warranty" className={linkClass}>Warranty</Link></li>
-                <li><Link href="/blog" className={linkClass}>Blog</Link></li>
-              </ul>
-            </nav>
-
-            {/* Column 4: Business & Action (3 Columns on Desktop) */}
-            <div className="col-span-1 md:col-span-5 lg:col-span-3 flex flex-col justify-between gap-6">
-              <nav aria-label="Programs and support">
-                <h2 className={headingClass}>Programs &amp; Support</h2>
-                <ul className="space-y-1">
-                  <li><Link href="/schedule-repair" className={linkClass}>Schedule a Repair</Link></li>
-                  <li><Link href="/repair-status" className={linkClass}>Track Repair Status</Link></li>
-                  <li><Link href="/review" className={linkClass}>Customer Reviews</Link></li>
-                  <li><Link href="/supply-chain" className={linkClass}>Supply Chain Act</Link></li>
-                </ul>
-              </nav>
-
-              {/* High-conversion CTA Button */}
-              <div className="pt-2">
-                <Link
-                  href="/locations/i/book-repair"
-                  className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-sfd-teal hover:bg-[#007e7a] text-white text-xs font-bold uppercase tracking-wider shadow-sm transition-all cursor-pointer group active:scale-[0.99]"
-                >
-                  <span>Get Free Estimate</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                </Link>
-              </div>
+                    {showCtaHere && (
+                      <div className="pt-2">
+                        <Link
+                          href={footer.cta.href || "/locations/i/book-repair"}
+                          className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-sfd-teal hover:bg-[#007e7a] text-white text-xs font-bold uppercase tracking-wider shadow-sm transition-all cursor-pointer group active:scale-[0.99]"
+                        >
+                          <span>{footer.cta.label || "Get Free Estimate"}</span>
+                          <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-
           </div>
         </div>
 
         {/* ===== 2. BOTTOM LIGHT CARD (Legal & Trust Section) ===== */}
         <div className="bg-[#f4f4f6] text-neutral-800 rounded-2xl sm:rounded-[20px] p-5 sm:p-8 border border-neutral-200/80">
-
           {/* Upper Row: Social Media + Policy Links */}
           <div className="flex flex-col md:flex-row items-center justify-between gap-4 pb-5 border-b border-neutral-300/80">
-            {/* Social media icons in soft circular buttons */}
             <div className="flex items-center gap-2">
               {socials.map((s) => (
                 <a
@@ -170,12 +201,16 @@ export default function Footer() {
               ))}
             </div>
 
-            {/* Policy links */}
             <div className="flex flex-wrap items-center justify-center md:justify-end gap-x-5 sm:gap-x-6 gap-y-1.5 text-xs sm:text-[13px] font-medium text-neutral-700">
-              <Link href="/privacy" className="hover:text-sfd-teal transition-colors py-0.5">Privacy Policy</Link>
-              <Link href="/terms" className="hover:text-sfd-teal transition-colors py-0.5">Terms of Use</Link>
-              <Link href="/supply-chain" className="hover:text-sfd-teal transition-colors py-0.5">California Supply Chain Act</Link>
-              <Link href="/accessibility" className="hover:text-sfd-teal transition-colors py-0.5">Accessibility Statement</Link>
+              {(footer.policyLinks || []).map((pol) => (
+                <FooterNavLink
+                  key={pol.id}
+                  href={pol.href}
+                  label={pol.label}
+                  openInNewTab={pol.openInNewTab}
+                  className="hover:text-sfd-teal transition-colors py-0.5"
+                />
+              ))}
             </div>
           </div>
 
@@ -183,22 +218,31 @@ export default function Footer() {
           <div className="pt-5 flex flex-col lg:flex-row justify-between items-start gap-5 lg:gap-8">
             <div className="w-full lg:w-[320px] shrink-0 flex flex-col gap-3">
               <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 font-bold text-neutral-800">
-                <span className="tracking-widest uppercase font-black text-xs text-neutral-900">SAMSUNG</span>
-                <span className="px-2 py-0.5 rounded border border-neutral-300 text-[11px] bg-white font-medium text-neutral-700">WISE Certified</span>
-                <span className="px-2 py-0.5 rounded bg-neutral-900 text-white text-[11px] font-bold">Top 500</span>
+                {(footer.badges || []).map((badge, i) => (
+                  <span
+                    key={`${badge}-${i}`}
+                    className={
+                      i === 0
+                        ? "tracking-widest uppercase font-black text-xs text-neutral-900"
+                        : i === footer.badges.length - 1
+                        ? "px-2 py-0.5 rounded bg-neutral-900 text-white text-[11px] font-bold"
+                        : "px-2 py-0.5 rounded border border-neutral-300 text-[11px] bg-white font-medium text-neutral-700"
+                    }
+                  >
+                    {badge}
+                  </span>
+                ))}
               </div>
               <p className="text-xs text-neutral-600 m-0 leading-normal">
-                © 2026 SmartFoneDoctor. All Rights Reserved
+                {footer.copyrightText}
               </p>
             </div>
 
             <p className="w-full lg:max-w-[856px] text-xs leading-relaxed text-neutral-600 m-0">
-              All SmartFoneDoctor stores are independently owned and operated and may not offer all of the repair and warranty types listed on this website. Contact your local store for their specific repair capabilities and warranty terms. SmartFoneDoctor and its stores are not liable for warranties made by third parties on specific accessories or devices sold at SmartFoneDoctor stores. All product and company names are trademarks of their respective holders. iPhone, iPad, iPod, iPod touch, Mac and iMac are registered trademarks and property of Apple, Inc. SmartFoneDoctor is a third-party repair company and is not affiliated with Apple.
+              {footer.disclaimerText}
             </p>
           </div>
-
         </div>
-
       </div>
     </footer>
   );

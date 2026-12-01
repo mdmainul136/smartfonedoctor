@@ -5,7 +5,7 @@ import AnalyticsScripts from "@/components/analytics/AnalyticsScripts";
 import WebMcpProvider from "@/components/agent/WebMcpProvider";
 import UserWayWidget from "@/components/accessibility/UserWayWidget";
 import GmbSchemaJsonLd from "@/components/seo/GmbSchemaJsonLd";
-import { getMegaMenuAction, getNavMenuAction } from "@/actions/navMenu";
+import { getFooterMenuAction, getMegaMenuAction, getNavMenuAction } from "@/actions/navMenu";
 import { GlobalBlocksProvider } from "@/components/site/GlobalBlocks";
 import { getGlobalBlockMap } from "@/lib/globalBlocks";
 import prisma from "@/lib/prisma";
@@ -17,10 +17,11 @@ export default async function SiteLayout({
 }: {
   children: React.ReactNode;
 }) {
-  // Header menus, global brand SEO settings, and analytics tracking loaded on the server from DB.
-  const [navRes, megaRes, globalBlocks, seoSettings, analyticsSettings] = await Promise.all([
+  // Header/Footer menus, global brand SEO settings, and analytics tracking loaded on the server from DB.
+  const [navRes, megaRes, footerRes, globalBlocks, seoSettings, analyticsSettings] = await Promise.all([
     getNavMenuAction(),
     getMegaMenuAction(),
+    getFooterMenuAction(),
     getGlobalBlockMap(),
     prisma.siteSeoSettings
       .findUnique({ where: { id: "global_seo_settings" } })
@@ -55,7 +56,7 @@ export default async function SiteLayout({
   };
 
   return (
-    <SiteBrandProvider value={brand}>
+    <SiteBrandProvider value={brand} footer={footerRes.footer}>
       <GmbSchemaJsonLd />
       <AnalyticsScripts config={analyticsSettings ?? undefined} />
       <WebMcpProvider />
