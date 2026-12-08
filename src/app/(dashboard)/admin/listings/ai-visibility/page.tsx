@@ -21,9 +21,9 @@ import {
   type LiveAiProbeResult,
   type LiveVisibilityAuditResult,
 } from "@/actions/geoAeo";
-import { getGmbPostsAction, type GmbPostItem } from "@/actions/localSeo";
 import {
   RefreshCw,
+  ChevronRight,
   Check,
   Copy,
   X,
@@ -125,7 +125,6 @@ export default function AiVisibilityPage() {
   const [neighborhoods, setNeighborhoods] = useState<GeoNeighborhood[]>([]);
   const [guardrails, setGuardrails] = useState<BrandTruthGuardrail[]>([]);
   const [prompts, setPrompts] = useState<TrackedPrompt[]>([]);
-  const [gmbPosts, setGmbPosts] = useState<GmbPostItem[]>([]);
   const [newPromptText, setNewPromptText] = useState("");
   const [isAddingPrompt, setIsAddingPrompt] = useState(false);
 
@@ -188,11 +187,10 @@ export default function AiVisibilityPage() {
 
   useEffect(() => {
     async function loadAllData() {
-      const [neighRes, guardRes, promptRes, gmbRes, kgRes] = await Promise.all([
+      const [neighRes, guardRes, promptRes, kgRes] = await Promise.all([
         getGeoNeighborhoodsAction(),
         getAeoBrandGuardrailsAction(),
         getAeoSimulatedPromptsAction(),
-        getGmbPostsAction(),
         getKnowledgeGraphEntityAction(),
       ]);
 
@@ -204,9 +202,6 @@ export default function AiVisibilityPage() {
       }
       if (promptRes.success && promptRes.prompts) {
         setPrompts(promptRes.prompts as TrackedPrompt[]);
-      }
-      if (gmbRes.success && gmbRes.posts) {
-        setGmbPosts(gmbRes.posts);
       }
       if (kgRes.success && kgRes.entity) {
         setKgWikidata(kgRes.entity.wikidataId || "");
@@ -332,7 +327,7 @@ export default function AiVisibilityPage() {
         title: "Dynamic XML sitemap coverage (/sitemap.xml)",
         detail: audit
           ? audit.sitemap.ok
-            ? `${audit.sitemap.urlCount} live URLs indexed from PostgreSQL`
+            ? `${audit.sitemap.urlCount} pages listed`
             : `HTTP ${audit.sitemap.status || "Error"} fetching sitemap`
           : "Checking live /sitemap.xml…",
         engine: "Search & RAG",
@@ -442,7 +437,7 @@ export default function AiVisibilityPage() {
     if (res.success) {
       setNoticeBanner({
         tone: "success",
-        text: "Updated Knowledge Graph identifiers & sameAs links in PostgreSQL.",
+        text: "Saved the brand profile links.",
       });
       void runLiveAudit(false);
     } else {
@@ -484,7 +479,7 @@ export default function AiVisibilityPage() {
       setShowNeighborForm(false);
       setNoticeBanner({
         tone: "success",
-        text: `Saved "${res.neighborhood.name}" to PostgreSQL geo-targets.`,
+        text: `Saved ${res.neighborhood.name}.`,
       });
     }
   };
@@ -522,7 +517,7 @@ export default function AiVisibilityPage() {
       setShowGuardForm(false);
       setNoticeBanner({
         tone: "success",
-        text: `Published truth guardrail "${res.guardrail.topic}" to PostgreSQL & /llms.txt.`,
+        text: `Saved "${res.guardrail.topic}". It now appears in /llms.txt.`,
       });
     }
   };
@@ -552,11 +547,35 @@ export default function AiVisibilityPage() {
       setNewPromptText("");
       setNoticeBanner({
         tone: "success",
-        text: "Saved search prompt to PostgreSQL for live citation tracking.",
+        text: "Question added.",
       });
     }
     setIsAddingPrompt(false);
   };
+
+  // Record a manual check (the admin asked ChatGPT/Perplexity/Google themselves).
+  const handleMarkPrompt = async (id: string, status: "Cited" | "Not Cited") => {
+    const original = prompts.find((x) => x.id === id);
+    if (!original) return;
+    const next = original.verifiedStatus === status ? "Not Probed" : status;
+    setPrompts((prev) => prev.map((x) => (x.id === id ? { ...x, verifiedStatus: next } : x)));
+    const res = await upsertAeoSimulatedPromptAction({
+      id,
+      queryTemplate: original.queryTemplate,
+      intent: original.intent,
+      category: original.category,
+      expectedCitation: original.expectedCitation,
+      verifiedStatus: next,
+      storeId: original.storeId ?? 1,
+    });
+    if (!res.success) {
+      setPrompts((prev) => prev.map((x) => (x.id === id ? original : x)));
+      setNoticeBanner({ tone: "error", text: "Couldn't save that result. Try again." });
+    }
+  };
+
+  const checkedCount = prompts.filter((x) => x.verifiedStatus === "Cited" || x.verifiedStatus === "Not Cited").length;
+  const citedCount = prompts.filter((x) => x.verifiedStatus === "Cited").length;
 
   const handleDeletePrompt = async (id: string) => {
     setPrompts((prev) => prev.filter((p) => p.id !== id));
@@ -629,9 +648,9 @@ export default function AiVisibilityPage() {
 
   const displayedJsonLd = audit?.schema.sampleJsonLd || fallbackJsonLd;
   const displayedLlmsTxt =
-    audit?.llmsTxt.content || "Click 'Re-verify Live Site' to inspect live /llms.txt content.";
+    audit?.llmsTxt.content || "Use “Re-check site” to load the live /llms.txt.";
   const displayedRobotsTxt =
-    audit?.robots.content || "Click 'Re-verify Live Site' to inspect live /robots.txt directives.";
+    audit?.robots.content || "Use “Re-check site” to load the live /robots.txt.";
 
   const copyCode = (key: string, text: string) => {
     navigator.clipboard?.writeText(text);
@@ -640,116 +659,87 @@ export default function AiVisibilityPage() {
   };
 
   return (
-    <div className="flex-1 min-w-0 w-full px-4 sm:px-6 py-6 flex flex-col gap-6 overflow-x-hidden antialiased">
-      {/* 1. HERO HEADER */}
-      <div className="rounded-3xl bg-white p-5 sm:p-7 border border-teal-100/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-[#009691] text-white flex items-center justify-center shadow-md shadow-[#009691]/25 shrink-0">
-            <Sparkles className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-tight">
-                Search &amp; AI visibility
-              </h1>
-              <span className="inline-flex items-center gap-1 rounded-full bg-teal-100/80 text-[#009691] text-[11px] font-semibold px-2.5 py-0.5">
-                {isAllStores ? "All 3 Philly stores" : storeShortName}
+    <div className="flex-1 min-w-0 w-full px-4 sm:px-6 py-5 flex flex-col gap-5 overflow-x-hidden">
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-[20px] font-semibold text-[#111111] tracking-tight">
+              AI search visibility
+              <span className="ml-2 text-[12px] font-normal text-[#5f6368]">
+                · {isAllStores ? "All locations" : storeShortName}
               </span>
-            </div>
-            <p className="text-xs sm:text-sm text-slate-600 font-medium mt-0.5">
-              Live HTTP crawler checks, PostgreSQL GEO/AEO telemetry, and real LLM citation probing.
+            </h1>
+            <p className="text-[13px] text-[#5f6368] mt-0.5">
+              Whether ChatGPT, Gemini, Perplexity and Google can find, read and recommend the shop.
             </p>
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start sm:self-auto">
-          <Link
-            href="/admin/listings"
-            className="h-9 px-4 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-xs inline-flex items-center gap-1.5 transition-colors"
-          >
-            <span>Directory listings</span>
-          </Link>
-
           <button
             type="button"
             onClick={() => void runLiveAudit(true)}
             disabled={isScanning}
-            className="h-9 px-4 rounded-xl bg-[#009691] hover:bg-[#00827d] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm shadow-[#009691]/25 transition-all cursor-pointer disabled:opacity-60"
+            className="h-[30px] px-3 rounded-[6px] bg-[#111111] hover:bg-[#222222] text-white text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 shrink-0 self-start sm:self-auto"
           >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${isScanning ? "animate-spin" : ""}`}
-              aria-hidden="true"
-            />
-            <span>{isScanning ? "Auditing live site…" : "Run Live Audit"}</span>
+            <RefreshCw className={`w-3.5 h-3.5 ${isScanning ? "animate-spin" : ""}`} aria-hidden="true" />
+            <span>{isScanning ? "Checking site…" : "Re-check site"}</span>
           </button>
         </div>
-      </div>
 
-      {/* Navigation Tabs */}
-      <div className="bg-slate-100/80 p-1.5 rounded-2xl border border-slate-200/60 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-        {[
-          {
-            key: "overview" as AiTab,
-            label: "Live Audit & Probes",
-            count: checklistItems.length - passedChecklistCount,
-          },
-          {
-            key: "neighborhoods" as AiTab,
-            label: "Neighborhoods & Geo-Fences",
-            count: (isAllStores
-              ? neighborhoods
-              : neighborhoods.filter((n) => n.storeId === selectedStoreId)
-            ).length,
-          },
-          {
-            key: "schema-crawlers" as AiTab,
-            label: "Schema & AI Crawlers",
-          },
-          {
-            key: "guardrails" as AiTab,
-            label: "Truth Guardrails",
-            count: guardrails.length,
-          },
-        ].map((tab) => {
-          const isActive = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setActiveTab(tab.key)}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-[13px] font-semibold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
-                isActive
-                  ? "bg-white text-[#009691] shadow-xs"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
-              }`}
-            >
-              <span>{tab.label}</span>
-              {tab.count !== undefined && tab.count > 0 && (
-                <span
-                  className={`text-[11px] font-mono px-2 py-0.5 rounded-full ${
-                    isActive
-                      ? "bg-teal-50 text-[#009691] border border-teal-200/60 font-semibold"
-                      : "bg-slate-200 text-slate-700"
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
+        <nav
+          aria-label="AI visibility sections"
+          className="flex items-center gap-6 border-b border-[#e5e7eb] overflow-x-auto overflow-y-hidden no-scrollbar"
+        >
+          {[
+            {
+              key: "overview" as AiTab,
+              label: "Overview",
+              count: checklistItems.length - passedChecklistCount,
+            },
+            {
+              key: "neighborhoods" as AiTab,
+              label: "Neighborhoods",
+              count: (isAllStores
+                ? neighborhoods
+                : neighborhoods.filter((n) => n.storeId === selectedStoreId)
+              ).length,
+            },
+            { key: "schema-crawlers" as AiTab, label: "Schema & crawlers" },
+            { key: "guardrails" as AiTab, label: "Brand facts", count: guardrails.length },
+          ].map((tab) => {
+            const isActive = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveTab(tab.key)}
+                aria-current={isActive ? "page" : undefined}
+                className={`py-2 text-[13px] border-b-2 -mb-px transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                  isActive
+                    ? "border-[#111111] text-[#111111] font-semibold"
+                    : "border-transparent text-[#5f6368] hover:text-[#111111]"
+                }`}
+              >
+                <span>{tab.label}</span>
+                {tab.count !== undefined && tab.count > 0 && (
+                  <span className="text-[11px] px-1.5 rounded-full bg-[#f3f4f6] text-[#5f6368] tabular-nums">
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
       </div>
 
       {noticeBanner && (
         <div
           role="status"
           aria-live="polite"
-          className={`font-medium rounded-xl px-4 py-2.5 flex items-center justify-between gap-3 text-xs shadow-xs border ${
+          className={`rounded-[6px] px-3.5 py-2 flex items-center justify-between gap-3 text-[12px] border ${
             noticeBanner.tone === "success"
-              ? "bg-teal-50 border-teal-200 text-[#009691]"
+              ? "bg-[#f0fdf4] border-[#bbf7d0] text-[#166534]"
               : noticeBanner.tone === "warning"
-              ? "bg-amber-50 border-amber-200 text-amber-800"
-              : "bg-rose-50 border-rose-200 text-rose-800"
+              ? "bg-[#fffbeb] border-[#fde68a] text-[#92400e]"
+              : "bg-[#fef2f2] border-[#fecaca] text-[#991b1b]"
           }`}
         >
           <span>{noticeBanner.text}</span>
@@ -757,96 +747,61 @@ export default function AiVisibilityPage() {
             type="button"
             onClick={() => setNoticeBanner(null)}
             aria-label="Dismiss notice"
-            className="p-1 rounded-md cursor-pointer shrink-0 hover:opacity-75"
+            className="p-0.5 cursor-pointer shrink-0 hover:opacity-75"
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
       )}
 
-      {/* 2. REAL METRIC SURFACES */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs flex flex-col justify-between">
-          <span className="text-xs font-medium text-slate-500">Live Crawler Readiness</span>
-          <div className="flex items-baseline gap-2 mt-2">
-            <span className="text-2xl font-bold text-slate-900 tabular-nums leading-none">
-              {audit ? `${techChecks.passedTechCount}/${techChecks.totalTechCount}` : "—"}
-            </span>
+      {/* Summary: four plain-language answers */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          {
+            label: "AI crawlers can read the site",
+            value: audit ? `${techChecks.passedTechCount}/${techChecks.totalTechCount}` : "—",
+            sub: audit
+              ? techChecks.passedTechCount === techChecks.totalTechCount
+                ? "All checks pass"
+                : "Some checks need attention"
+              : "Checking…",
+            good: audit ? techChecks.passedTechCount === techChecks.totalTechCount : null,
+          },
+          {
+            label: "Pages in the sitemap",
+            value: audit ? `${audit.sitemap.urlCount}` : "—",
+            sub: audit
+              ? audit.llmsTxt.ok
+                ? "llms.txt is live"
+                : `llms.txt returned ${audit.llmsTxt.status || "no response"}`
+              : "Checking…",
+            good: audit ? audit.llmsTxt.ok : null,
+          },
+          {
+            label: "Directory listings claimed",
+            value: listingsLoading ? "—" : `${listingMetrics.synced}/${listingMetrics.total}`,
+            sub: `${connectedApiCount} of ${connectors.length} APIs connected`,
+            good: listingsLoading ? null : listingMetrics.synced === listingMetrics.total,
+          },
+          {
+            label: "Structured data types",
+            value: audit ? `${audit.schema.types.length}` : "—",
+            sub: techChecks.hasAiKey ? "AI probe ready" : "Probe uses manual checks",
+            good: audit ? audit.schema.types.length > 0 : null,
+          },
+        ].map((card) => (
+          <div key={card.label} className="bg-white border border-[#e8e8e8] rounded-[8px] p-4 flex flex-col gap-1.5">
+            <span className="text-[12px] font-medium text-[#5f6368]">{card.label}</span>
+            <span className="text-[24px] font-semibold text-[#111111] tabular-nums leading-none">{card.value}</span>
             <span
-              className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${
-                techChecks.passedTechCount === techChecks.totalTechCount
-                  ? "text-[#009691] bg-teal-50 border-teal-200/60"
-                  : "text-amber-800 bg-amber-50 border-amber-200"
+              className={`text-[11px] ${
+                card.good === null ? "text-[#5f6368]" : card.good ? "text-[#15803d]" : "text-[#b45309]"
               }`}
             >
-              {audit
-                ? techChecks.passedTechCount === techChecks.totalTechCount
-                  ? "HTTP Verified"
-                  : "Needs Check"
-                : "Auditing…"}
+              {card.sub}
             </span>
           </div>
-        </div>
-
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs flex flex-col justify-between">
-          <span className="text-xs font-medium text-slate-500">Sitemap &amp; /llms.txt</span>
-          <div className="flex items-baseline gap-2 mt-2">
-            <span className="text-2xl font-bold text-slate-900 tabular-nums leading-none">
-              {audit ? `${audit.sitemap.urlCount}` : "—"}
-            </span>
-            <span
-              className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${
-                audit?.llmsTxt.ok
-                  ? "text-[#009691] bg-teal-50 border-teal-200/60"
-                  : "text-amber-800 bg-amber-50 border-amber-200"
-              }`}
-            >
-              {audit
-                ? audit.llmsTxt.ok
-                  ? "URLs · llms.txt OK"
-                  : `llms HTTP ${audit.llmsTxt.status || 0}`
-                : "Auditing…"}
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs flex flex-col justify-between">
-          <span className="text-xs font-medium text-slate-500">Directory API Sync</span>
-          <div className="flex items-baseline gap-2 mt-2">
-            <span className="text-2xl font-bold text-slate-900 tabular-nums leading-none">
-              {listingsLoading ? "—" : `${connectedApiCount}/${connectors.length}`}
-            </span>
-            <span
-              className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${
-                connectedApiCount > 0
-                  ? "text-[#009691] bg-teal-50 border-teal-200/60"
-                  : "text-amber-800 bg-amber-50 border-amber-200"
-              }`}
-            >
-              {listingsLoading
-                ? "Loading…"
-                : `${listingMetrics.synced}/${listingMetrics.total} synced`}
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs flex flex-col justify-between">
-          <span className="text-xs font-medium text-slate-500">Schema &amp; Live AI Probe</span>
-          <div className="flex items-baseline gap-2 mt-2">
-            <span className="text-xl font-bold text-[#009691] leading-none tabular-nums">
-              {audit ? `${audit.schema.types.length} JSON-LD` : "Checking…"}
-            </span>
-            <span
-              className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${
-                techChecks.hasAiKey
-                  ? "text-emerald-700 bg-emerald-50 border-emerald-200/60"
-                  : "text-amber-800 bg-amber-50 border-amber-200"
-              }`}
-            >
-              {techChecks.hasAiKey ? "Probe API Ready" : "API Key Needed"}
-            </span>
-          </div>
-        </div>
+        ))}
       </div>
 
       {/* ===================================================================
@@ -857,14 +812,14 @@ export default function AiVisibilityPage() {
           {/* A. LIVE TECHNICAL & API READINESS CHECKLIST */}
           <section
             aria-label="Live technical and API readiness checklist"
-            className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs"
+            className="bg-white border border-[#e8e8e8] rounded-[8px] overflow-hidden"
           >
-            <div className="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50">
+            <div className="px-5 py-3.5 border-b border-[#f2f2f2] flex flex-wrap items-center justify-between gap-2 bg-white">
               <div className="flex items-center gap-2.5">
-                <h2 className="text-sm font-bold text-slate-900">
-                  Live Visibility &amp; Readiness Checklist
+                <h2 className="text-[14px] font-semibold text-[#111111]">
+                  Readiness checklist
                 </h2>
-                <span className="text-xs text-slate-500 tabular-nums font-medium">
+                <span className="text-xs text-[#5f6368] tabular-nums font-medium">
                   · {passedChecklistCount} of {checklistItems.length} verified
                 </span>
               </div>
@@ -873,14 +828,14 @@ export default function AiVisibilityPage() {
                 type="button"
                 onClick={() => void runLiveAudit(true)}
                 disabled={isScanning}
-                className="h-7 px-3.5 rounded-xl bg-[#009691] hover:bg-[#00827d] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs shadow-[#009691]/20 transition-all cursor-pointer disabled:opacity-60"
+                className="h-7 px-3.5 rounded-[6px] bg-[#111111] hover:bg-[#222222] text-white text-xs font-semibold inline-flex items-center gap-1.5  transition-all cursor-pointer disabled:opacity-60"
               >
                 <RefreshCw className={`w-3 h-3 ${isScanning ? "animate-spin" : ""}`} />
-                <span>Re-verify Live</span>
+                <span>Re-check</span>
               </button>
             </div>
 
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-[#f2f2f2]">
               {checklistItems.map((item) => (
                 <div
                   key={item.id}
@@ -889,7 +844,7 @@ export default function AiVisibilityPage() {
                   <div className="flex items-start sm:items-center gap-3 min-w-0">
                     {item.passed ? (
                       <CheckCircle2
-                        className="w-4 h-4 text-[#009691] shrink-0 mt-0.5 sm:mt-0"
+                        className="w-4 h-4 text-[#111111] shrink-0 mt-0.5 sm:mt-0"
                         aria-hidden="true"
                       />
                     ) : (
@@ -902,25 +857,25 @@ export default function AiVisibilityPage() {
                     <div className="min-w-0 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2.5">
                       <span
                         className={`text-sm font-medium truncate ${
-                          item.passed ? "text-slate-700" : "text-slate-900 font-semibold"
+                          item.passed ? "text-slate-700" : "text-[#111111] font-semibold"
                         }`}
                       >
                         {item.title}
                       </span>
                       <span className="hidden sm:inline text-slate-300">·</span>
-                      <span className="text-xs text-slate-500 truncate">{item.detail}</span>
+                      <span className="text-xs text-[#5f6368] truncate">{item.detail}</span>
                     </div>
                   </div>
 
                   <div className="flex items-center justify-end gap-2 shrink-0 pl-7 sm:pl-0">
-                    <span className="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-medium">
+                    <span className="px-2.5 py-0.5 rounded-md bg-slate-100 text-[#5f6368] text-[11px] font-medium">
                       {item.engine}
                     </span>
 
                     <span
                       className={`px-2.5 py-0.5 rounded-md text-[11px] font-semibold tabular-nums ${
                         item.passed
-                          ? "bg-teal-50 text-[#009691] border border-teal-200/60"
+                          ? "bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]"
                           : "bg-amber-50 text-amber-800 border border-amber-200"
                       }`}
                     >
@@ -931,7 +886,7 @@ export default function AiVisibilityPage() {
                       <Link
                         href={item.href}
                         target={item.href.endsWith(".xml") ? "_blank" : undefined}
-                        className="h-7 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-[#009691] inline-flex items-center gap-1 transition-colors"
+                        className="h-7 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-[#111111] inline-flex items-center gap-1 transition-colors"
                       >
                         <span>{item.actionLabel}</span>
                       </Link>
@@ -939,7 +894,7 @@ export default function AiVisibilityPage() {
                       <button
                         type="button"
                         onClick={item.onClick}
-                        className="h-7 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-[#009691] inline-flex items-center gap-1 transition-colors cursor-pointer"
+                        className="h-7 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-[#111111] inline-flex items-center gap-1 transition-colors cursor-pointer"
                       >
                         <span>{item.actionLabel}</span>
                       </button>
@@ -955,22 +910,22 @@ export default function AiVisibilityPage() {
             {/* Left: Live Site Crawler & Schema Telemetry */}
             <section
               aria-label="Live site crawler and schema telemetry"
-              className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs flex flex-col justify-between"
+              className="bg-white border border-[#e8e8e8] rounded-[8px] overflow-hidden flex flex-col justify-between"
             >
               <div>
-                <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <div className="px-5 py-3.5 border-b border-[#f2f2f2] flex items-center justify-between bg-white">
                   <div>
-                    <h2 className="text-sm font-bold text-slate-900">
-                      Live Site Crawler &amp; Schema Telemetry
+                    <h2 className="text-[14px] font-semibold text-[#111111]">
+                      What AI crawlers see
                     </h2>
-                    <p className="text-xs text-slate-500 font-medium">
+                    <p className="text-xs text-[#5f6368] font-medium">
                       Real HTTP checks against {audit?.siteUrl || "smartfonedoctor.com"}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setActiveTab("schema-crawlers")}
-                    className="text-xs font-semibold text-[#009691] hover:underline cursor-pointer shrink-0"
+                    className="text-xs font-semibold text-[#111111] hover:underline cursor-pointer shrink-0"
                   >
                     Inspect files →
                   </button>
@@ -979,30 +934,30 @@ export default function AiVisibilityPage() {
                 <div className="p-5 flex flex-col gap-4">
                   {/* Live Endpoints Status Grid */}
                   <div className="grid grid-cols-2 gap-2.5 text-xs">
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                      <div className="text-slate-500 font-medium">/robots.txt</div>
-                      <div className="mt-1 font-bold text-slate-900 tabular-nums">
+                    <div className="p-3 rounded-[6px] bg-slate-50 border border-[#f2f2f2]">
+                      <div className="text-[#5f6368] font-medium">/robots.txt</div>
+                      <div className="mt-1 font-bold text-[#111111] tabular-nums">
                         {audit ? `HTTP ${audit.robots.status || "Err"}` : "Checking…"} ·{" "}
                         {audit?.robots.allowedBots.length ?? 0} AI bots
                       </div>
                     </div>
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                      <div className="text-slate-500 font-medium">/sitemap.xml</div>
-                      <div className="mt-1 font-bold text-slate-900 tabular-nums">
+                    <div className="p-3 rounded-[6px] bg-slate-50 border border-[#f2f2f2]">
+                      <div className="text-[#5f6368] font-medium">/sitemap.xml</div>
+                      <div className="mt-1 font-bold text-[#111111] tabular-nums">
                         {audit ? `HTTP ${audit.sitemap.status || "Err"}` : "Checking…"} ·{" "}
                         {audit?.sitemap.urlCount ?? 0} URLs
                       </div>
                     </div>
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                      <div className="text-slate-500 font-medium">/llms.txt</div>
-                      <div className="mt-1 font-bold text-slate-900 tabular-nums">
+                    <div className="p-3 rounded-[6px] bg-slate-50 border border-[#f2f2f2]">
+                      <div className="text-[#5f6368] font-medium">/llms.txt</div>
+                      <div className="mt-1 font-bold text-[#111111] tabular-nums">
                         {audit ? `HTTP ${audit.llmsTxt.status || "Err"}` : "Checking…"} ·{" "}
                         {audit?.llmsTxt.bytes.toLocaleString() ?? 0} B
                       </div>
                     </div>
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                      <div className="text-slate-500 font-medium">/llms-full.txt</div>
-                      <div className="mt-1 font-bold text-slate-900 tabular-nums">
+                    <div className="p-3 rounded-[6px] bg-slate-50 border border-[#f2f2f2]">
+                      <div className="text-[#5f6368] font-medium">/llms-full.txt</div>
+                      <div className="mt-1 font-bold text-[#111111] tabular-nums">
                         {audit ? `HTTP ${audit.llmsFullTxt.status || "Err"}` : "Checking…"} ·{" "}
                         {audit?.llmsFullTxt.bytes.toLocaleString() ?? 0} B
                       </div>
@@ -1022,8 +977,8 @@ export default function AiVisibilityPage() {
                             key={bot}
                             className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
                               allowed
-                                ? "bg-teal-50 text-[#009691] border-teal-200/60"
-                                : "bg-slate-50 text-slate-500 border-slate-200"
+                                ? "bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]"
+                                : "bg-slate-50 text-[#5f6368] border-slate-200"
                             }`}
                           >
                             {bot} {allowed ? "✓" : "—"}
@@ -1049,7 +1004,7 @@ export default function AiVisibilityPage() {
                           </span>
                         ))
                       ) : (
-                        <span className="text-xs text-slate-500">
+                        <span className="text-xs text-[#5f6368]">
                           {audit ? "No JSON-LD parsed from live response" : "Inspecting live HTML…"}
                         </span>
                       )}
@@ -1058,11 +1013,11 @@ export default function AiVisibilityPage() {
                 </div>
               </div>
 
-              <div className="px-5 py-3 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+              <div className="px-5 py-3 bg-slate-50/80 border-t border-[#f2f2f2] flex items-center justify-between text-xs text-[#5f6368]">
                 <span>
-                  DB Ground Truth: {neighborhoods.length} geo-targets · {guardrails.length} guardrails
+                  {neighborhoods.length} neighborhoods · {guardrails.length} brand facts
                 </span>
-                <span className="font-mono text-[11px] text-slate-500">
+                <span className="font-mono text-[11px] text-[#5f6368]">
                   {audit ? new Date(audit.checkedAt).toLocaleTimeString() : "Pending"}
                 </span>
               </div>
@@ -1071,21 +1026,21 @@ export default function AiVisibilityPage() {
             {/* Right: Real Directory Citation Feeds */}
             <section
               aria-label="Directory citation feeds from PostgreSQL"
-              className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs flex flex-col justify-between"
+              className="bg-white border border-[#e8e8e8] rounded-[8px] overflow-hidden flex flex-col justify-between"
             >
               <div>
-                <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <div className="px-5 py-3.5 border-b border-[#f2f2f2] flex items-center justify-between bg-white">
                   <div>
-                    <h2 className="text-sm font-bold text-slate-900">
-                      Directory feeds powering AI
+                    <h2 className="text-[14px] font-semibold text-[#111111]">
+                      Directory listings AI reads
                     </h2>
-                    <p className="text-xs text-slate-500 font-medium">
-                      Real PostgreSQL NAP accuracy ({isAllStores ? "3-store avg" : storeShortName})
+                    <p className="text-xs text-[#5f6368] font-medium">
+                      Listings AI assistants read ({isAllStores ? "all stores" : storeShortName})
                     </p>
                   </div>
                   <Link
                     href="/admin/listings"
-                    className="text-xs font-semibold text-[#009691] hover:underline shrink-0"
+                    className="text-xs font-semibold text-[#111111] hover:underline shrink-0"
                   >
                     All {directories.length} directories →
                   </Link>
@@ -1133,7 +1088,7 @@ export default function AiVisibilityPage() {
                             {item.feeds.map((f) => (
                               <span
                                 key={f}
-                                className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-medium"
+                                className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 text-[#5f6368] text-[10px] font-medium"
                               >
                                 {f}
                               </span>
@@ -1142,10 +1097,10 @@ export default function AiVisibilityPage() {
                           <span
                             className={`text-xs font-bold tabular-nums shrink-0 ${
                               score >= 95
-                                ? "text-[#009691]"
+                                ? "text-[#111111]"
                                 : score >= 70
                                 ? "text-amber-700"
-                                : "text-slate-500"
+                                : "text-[#5f6368]"
                             }`}
                           >
                             {score > 0 ? `${score}% (${status})` : "Not synced (0%)"}
@@ -1156,7 +1111,7 @@ export default function AiVisibilityPage() {
                           <div
                             className={`h-full rounded-full transition-all duration-300 ${
                               score >= 95
-                                ? "bg-[#009691]"
+                                ? "bg-[#15803d]"
                                 : score >= 70
                                 ? "bg-amber-500"
                                 : "bg-slate-300"
@@ -1170,13 +1125,13 @@ export default function AiVisibilityPage() {
                 </div>
               </div>
 
-              <div className="px-5 py-3 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+              <div className="px-5 py-3 bg-slate-50/80 border-t border-[#f2f2f2] flex items-center justify-between text-xs text-[#5f6368]">
                 <span>
                   {connectedApiCount} of {connectors.length} directory APIs configured
                 </span>
                 <Link
                   href="/admin/listings/api-sync"
-                  className="font-semibold text-[#009691] hover:underline"
+                  className="font-semibold text-[#111111] hover:underline"
                 >
                   API connections →
                 </Link>
@@ -1184,434 +1139,247 @@ export default function AiVisibilityPage() {
             </section>
           </div>
 
-          {/* C. GMB AI FEED + CATALOG CITATION TARGETS */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-            <section
-              aria-label="Google Business Profile AI signals"
-              className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs flex flex-col justify-between"
-            >
-              <div>
-                <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-7 h-7 rounded-lg bg-teal-50 text-[#009691] flex items-center justify-center font-bold text-xs border border-teal-200/60">
-                      GMB
-                    </div>
-                    <div>
-                      <h2 className="text-sm font-bold text-slate-900">
-                        Google Business Profile (GMB) Posts
-                      </h2>
-                      <p className="text-xs text-slate-500 font-medium">
-                        {gbpConnected
-                          ? "Connected to Google Business Profile OAuth"
-                          : "Stored in PostgreSQL (connect GBP API for live push)"}
-                      </p>
-                    </div>
-                  </div>
-                  <Link
-                    href="/admin/local-seo/posts"
-                    className="h-7 px-3 rounded-xl bg-[#009691] hover:bg-[#00827d] text-white text-xs font-semibold inline-flex items-center gap-1 shadow-xs shadow-[#009691]/20 transition-all shrink-0"
-                  >
-                    <Plus className="w-3 h-3" />
-                    <span>New Post</span>
-                  </Link>
-                </div>
-
-                <div className="p-5 flex flex-col gap-3.5">
-                  {isLoadingDb ? (
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 text-center text-xs text-slate-500 font-medium">
-                      Loading GMB posts from PostgreSQL…
-                    </div>
-                  ) : gmbPosts.length === 0 ? (
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 text-center text-xs text-slate-500 font-medium">
-                      No GMB posts found in PostgreSQL.
-                    </div>
-                  ) : (
-                    gmbPosts.slice(0, 3).map((post) => (
-                      <div
-                        key={post.id}
-                        className="p-3.5 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-50 transition-colors flex flex-col gap-2"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-[#009691] border border-teal-200/60 uppercase tracking-wide shrink-0">
-                              {post.type}
-                            </span>
-                            <span className="text-xs font-bold text-slate-900 truncate">
-                              {post.title}
-                            </span>
-                          </div>
-                          <span
-                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${
-                              gbpConnected
-                                ? "text-emerald-700 bg-emerald-50 border-emerald-200/60"
-                                : "text-slate-600 bg-white border-slate-200"
-                            }`}
-                          >
-                            {gbpConnected ? "GBP Synced ✓" : "DB Stored"}
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                          {post.body}
-                        </p>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              <div className="px-5 py-3 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
-                <span>PostgreSQL gmb_posts ({gmbPosts.length} records)</span>
-                <Link
-                  href="/admin/local-seo/posts"
-                  className="font-semibold text-[#009691] hover:underline"
-                >
-                  View all {gmbPosts.length} posts →
-                </Link>
-              </div>
-            </section>
-
-            {/* Real Catalog Citation Coverage */}
-            <section
-              aria-label="Directory Catalog Citation Coverage"
-              className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs flex flex-col justify-between"
-            >
-              <div>
-                <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-7 h-7 rounded-lg bg-teal-50 text-[#009691] flex items-center justify-center font-bold text-xs border border-teal-200/60">
-                      DIR
-                    </div>
-                    <div>
-                      <h2 className="text-sm font-bold text-slate-900">
-                        Directory Catalog Coverage
-                      </h2>
-                      <p className="text-xs text-slate-500 font-medium">
-                        Verified citations vs remaining catalog
-                      </p>
-                    </div>
-                  </div>
-                  <Link
-                    href="/admin/listings/catalog"
-                    className="h-7 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-[#009691] inline-flex items-center gap-1 shadow-xs transition-colors shrink-0"
-                  >
-                    <span>Browse Catalog</span>
-                  </Link>
-                </div>
-
-                <div className="p-5 flex flex-col gap-3.5">
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-teal-50/70 border border-teal-100">
-                    <div className="flex items-center gap-3">
-                      <span className="text-2xl font-bold text-[#009691] tabular-nums">
-                        {listingMetrics.synced}
-                      </span>
-                      <div className="text-xs">
-                        <p className="font-bold text-slate-900">
-                          Verified Store Citations Synced
-                        </p>
-                        <p className="text-slate-500 font-medium">
-                          Out of {listingMetrics.total} tracked entries ({directories.length} directories)
-                        </p>
-                      </div>
-                    </div>
-                    <span className="text-xs font-bold text-[#009691] bg-white px-2.5 py-1 rounded-full border border-teal-200/60">
-                      {CATALOG_DIRECTORIES.length} in Catalog
-                    </span>
-                  </div>
-
-                  <div className="flex flex-col gap-2">
-                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">
-                      Unadded High-Authority Catalog Directories
-                    </span>
-                    {unclaimedCatalogTargets.map((c) => (
-                      <div
-                        key={c.id}
-                        className="px-3.5 py-2.5 rounded-xl border border-slate-100 bg-slate-50/50 flex items-center justify-between text-xs"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-semibold text-slate-800 truncate">{c.name}</span>
-                          <span className="text-[10px] text-slate-400 font-mono shrink-0">
-                            DA {c.authority}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[11px] font-medium text-slate-600 bg-white px-2 py-0.5 rounded-md border border-slate-200">
-                            {c.syncMode}
-                          </span>
-                          <Link
-                            href="/admin/listings/catalog"
-                            className="text-[#009691] hover:underline font-semibold text-xs"
-                          >
-                            Add →
-                          </Link>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="px-5 py-3 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
-                <span>Live citation status reflects actual DB &amp; API sync</span>
-                <Link
-                  href="/admin/listings/catalog"
-                  className="font-semibold text-[#009691] hover:underline"
-                >
-                  Open catalog directory →
-                </Link>
-              </div>
-            </section>
+          {/* Related work lives on its own screens; link instead of duplicating it here */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {[
+              {
+                href: "/admin/local-seo/posts",
+                title: "Google Business posts",
+                body: "Fresh posts and offers are one of the signals Gemini and Google read.",
+              },
+              {
+                href: "/admin/listings/catalog",
+                title: "Claim missing listings",
+                body: `${listingMetrics.total - listingMetrics.synced} directories still to claim. Assistants cite these.`,
+              },
+            ].map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                className="bg-white border border-[#e8e8e8] rounded-[8px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#fafafa] transition-colors"
+              >
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-medium text-[#111111]">{l.title}</span>
+                  <span className="block text-[12px] text-[#5f6368]">{l.body}</span>
+                </span>
+                <ChevronRight className="w-4 h-4 text-[#9ca3af] shrink-0" aria-hidden="true" />
+              </Link>
+            ))}
           </div>
 
-          {/* D. LIVE AI SEARCH PROBE (REAL GEMINI / OPENAI API ONLY) */}
-          <section
-            aria-label="Live AI Search Visibility Probe"
-            className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs"
-          >
-            <div className="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#fafafa]">
+          {/* Are assistants recommending us? Works with or without an AI API key. */}
+          <section aria-label="AI assistant checks" className="bg-white border border-[#e8e8e8] rounded-[8px] overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#e5e7eb] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <Sparkles className="w-4 h-4 text-[#009691]" />
-                  <h2 className="text-sm font-bold text-slate-900">
-                    Live AI Search Visibility Probe
-                  </h2>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
-                      techChecks.hasAiKey
-                        ? "bg-teal-50 text-[#009691] border-teal-200"
-                        : "bg-amber-50 text-amber-800 border-amber-200"
-                    }`}
-                  >
-                    {techChecks.hasAiKey
-                      ? `Live API Ready (${
-                          audit?.aiProviders.geminiConfigured ? "Gemini" : "OpenAI"
-                        })`
-                      : "API Key Required"}
+                <h2 className="text-[14px] font-semibold text-[#111111]">
+                  Are assistants recommending us?
+                  <span className="ml-2 text-[12px] font-normal text-[#5f6368] tabular-nums">
+                    {citedCount} of {checkedCount} checked mention us
                   </span>
-                </div>
-                <p className="text-xs text-slate-500 font-medium mt-0.5">
-                  Sends real unprimed buyer queries to Google Gemini or OpenAI to verify organic SmartFoneDoctor citations.
+                </h2>
+                <p className="text-[12px] text-[#5f6368]">
+                  Ask each question the way a customer would, then record whether SmartFoneDoctor came up.
                 </p>
               </div>
-
-              <Link
-                href="/admin/settings"
-                className="h-8 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-[#009691] inline-flex items-center gap-1.5 shrink-0 transition-colors shadow-xs"
-              >
-                <span>Configure AI API Key</span>
-              </Link>
+              {!techChecks.hasAiKey && (
+                <Link
+                  href="/settings"
+                  className="text-[12px] text-[#5f6368] hover:text-[#111111] underline underline-offset-2 shrink-0"
+                >
+                  Add an AI key to run these automatically
+                </Link>
+              )}
             </div>
 
-            {audit && !techChecks.hasAiKey && (
-              <div className="px-5 py-3 bg-amber-50/70 border-b border-amber-200/70 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
-                <div className="flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                  <span>
-                    No Gemini or OpenAI API key is configured. Add one in Settings (or `.env`) to run real probes — simulated fallback answers are disabled.
-                  </span>
-                </div>
-                <Link href="/admin/settings" className="font-bold underline shrink-0">
-                  Open AI Settings →
-                </Link>
+            <div className="px-4 py-3 border-b border-[#f2f2f2] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {["All", "Screen repair", "Console HDMI", "Battery & port", "Open hours"].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setPromptCategory(cat)}
+                    className={`h-[26px] px-2.5 rounded-[5px] text-[12px] transition-colors cursor-pointer ${
+                      promptCategory === cat
+                        ? "bg-[#eeeeee] text-[#111111] font-medium"
+                        : "text-[#5f6368] hover:text-[#111111]"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
               </div>
-            )}
+              <form
+                className="flex items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleSaveCustomPrompt();
+                }}
+              >
+                <input
+                  type="text"
+                  value={newPromptText}
+                  onChange={(e) => setNewPromptText(e.target.value)}
+                  placeholder="Add a customer question…"
+                  aria-label="New question to track"
+                  className="h-[30px] w-64 max-w-full px-2.5 rounded-[6px] border border-[#d1d5db] text-[12px] bg-white focus:outline-none focus:border-[#111111]"
+                />
+                <button
+                  type="submit"
+                  disabled={isAddingPrompt || !newPromptText.trim()}
+                  className="h-[30px] px-3 rounded-[6px] border border-[#d1d5db] bg-white hover:bg-[#f9fafb] text-[12px] font-medium text-[#111111] cursor-pointer disabled:opacity-50"
+                >
+                  Add
+                </button>
+              </form>
+            </div>
 
-            {/* Probe Input & Trigger Bar */}
-            <div className="p-5 border-b border-slate-100 bg-slate-50/30 flex flex-col gap-3">
-              <div className="flex flex-col sm:flex-row items-stretch gap-2.5">
+            {techChecks.hasAiKey && (
+              <div className="px-4 py-3 border-b border-[#f2f2f2] flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
                   value={probeQuery}
                   onChange={(e) => setProbeQuery(e.target.value)}
-                  placeholder="Enter a Philadelphia buyer query, e.g. Best same-day iPhone 15 Pro screen repair near 52nd St"
-                  className="flex-1 h-10 px-3.5 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#009691]/20 focus:border-[#009691] shadow-2xs font-medium"
+                  placeholder="Ask any question, e.g. same-day iPhone screen repair near 52nd St"
+                  aria-label="Question to ask the AI"
+                  className="flex-1 h-[32px] px-2.5 rounded-[6px] border border-[#d1d5db] text-[13px] bg-white focus:outline-none focus:border-[#111111]"
                 />
                 <button
                   type="button"
                   onClick={() => void handleRunLiveProbe()}
                   disabled={isProbing}
-                  className="h-10 px-5 rounded-xl bg-[#009691] hover:bg-[#00827d] text-white text-xs font-bold inline-flex items-center justify-center gap-2 shadow-xs shadow-[#009691]/25 transition-all cursor-pointer disabled:opacity-60 shrink-0"
+                  className="h-[32px] px-3 rounded-[6px] bg-[#111111] hover:bg-[#222222] text-white text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 shrink-0"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isProbing ? "animate-spin" : ""}`} />
-                  <span>{isProbing ? "Querying Live AI…" : "Run Live Probe"}</span>
+                  <RefreshCw className={`w-3.5 h-3.5 ${isProbing ? "animate-spin" : ""}`} aria-hidden="true" />
+                  {isProbing
+                    ? "Asking…"
+                    : `Ask ${audit?.aiProviders.geminiConfigured ? "Gemini" : "OpenAI"}`}
                 </button>
               </div>
+            )}
 
-              {/* Add Tracked Prompt Form + Category Filter */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {["All", "Screen repair", "Console HDMI", "Battery & port", "Open hours"].map(
-                    (cat) => (
-                      <button
-                        key={cat}
-                        type="button"
-                        onClick={() => setPromptCategory(cat)}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
-                          promptCategory === cat
-                            ? "bg-[#009691] text-white border-[#009691]"
-                            : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-                        }`}
-                      >
-                        {cat}
-                      </button>
-                    )
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={newPromptText}
-                    onChange={(e) => setNewPromptText(e.target.value)}
-                    placeholder="Track new prompt in DB…"
-                    className="h-8 px-3 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:border-[#009691]"
-                  />
-                  <button
-                    type="button"
-                    disabled={isAddingPrompt || !newPromptText.trim()}
-                    onClick={() => void handleSaveCustomPrompt()}
-                    className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-50"
-                  >
-                    + Save Prompt
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Live Probe Result Box */}
             {probeResult && (
-              <div className="p-5 border-b border-slate-100 bg-white flex flex-col gap-3">
+              <div className="px-4 py-3 border-b border-[#f2f2f2] flex flex-col gap-2">
                 {probeResult.success ? (
                   <>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-xs font-bold shadow-xs ${
-                            probeResult.cited
-                              ? "bg-[#009691] text-white"
-                              : "bg-amber-100 text-amber-900"
-                          }`}
-                        >
-                          {probeResult.citationRank}
-                        </span>
-                        <span className="text-xs font-semibold text-slate-700">
-                          Engine: <strong className="text-slate-900">{probeResult.engine}</strong>
-                        </span>
-                      </div>
-                      <span className="text-xs font-medium text-slate-600 bg-slate-50 px-3 py-1 rounded-full border border-slate-200">
-                        Verified at {probeResult.verifiedAt}
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                      <span className={probeResult.cited ? "text-[#15803d] font-medium" : "text-[#b45309] font-medium"}>
+                        {probeResult.cited ? "Mentioned" : "Not mentioned"} · {probeResult.citationRank}
+                      </span>
+                      <span className="text-[#5f6368]">
+                        {probeResult.engine} · {probeResult.verifiedAt}
                       </span>
                     </div>
-
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-                      <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400 block mb-1">
-                        Unprimed Live AI Response:
-                      </span>
-                      <p className="text-xs sm:text-sm text-slate-800 font-medium leading-relaxed whitespace-pre-wrap">
-                        {probeResult.generatedAnswer}
-                      </p>
-                    </div>
-
+                    <p className="p-3 rounded-[6px] bg-[#f9fafb] border border-[#eeeeee] text-[13px] text-[#111111] leading-relaxed whitespace-pre-wrap">
+                      {probeResult.generatedAnswer}
+                    </p>
                     {probeResult.sourcesReferenced.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-slate-500">
-                        <span className="font-semibold text-slate-700">Grounding Sources:</span>
-                        {probeResult.sourcesReferenced.map((src) => (
-                          <span
-                            key={src}
-                            className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-medium text-slate-700"
-                          >
-                            {src}
-                          </span>
-                        ))}
-                      </div>
+                      <p className="text-[12px] text-[#5f6368]">
+                        Sources: {probeResult.sourcesReferenced.join(", ")}
+                      </p>
                     )}
                   </>
                 ) : (
-                  <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between gap-3">
-                    <div>
-                      <strong className="block font-bold">{probeResult.citationRank}</strong>
-                      <span>{probeResult.error}</span>
-                    </div>
-                    {probeResult.needsApiKey && (
-                      <Link
-                        href="/admin/settings"
-                        className="h-8 px-3 rounded-lg bg-amber-900 text-white font-semibold inline-flex items-center shrink-0"
-                      >
-                        Configure Key
-                      </Link>
-                    )}
-                  </div>
+                  <p className="text-[12px] text-[#92400e]">
+                    {probeResult.citationRank}: {probeResult.error}
+                  </p>
                 )}
               </div>
             )}
 
-            {/* Tracked Prompts Grid (PostgreSQL) */}
             {filteredPrompts.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-500">
-                {isLoadingDb
-                  ? "Loading tracked AI prompts from PostgreSQL…"
-                  : "No tracked prompts found for this filter."}
+              <div className="px-4 py-8 text-center text-[13px] text-[#5f6368]">
+                {isLoadingDb ? "Loading questions…" : "No questions in this category yet."}
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-100">
-                {filteredPrompts.slice(0, 6).map((p) => {
-                  const statusTone =
-                    p.verifiedStatus === "Cited"
-                      ? "bg-teal-50 text-[#009691] border-teal-200/60"
-                      : p.verifiedStatus === "Not Cited"
-                      ? "bg-rose-50 text-rose-700 border-rose-200/60"
-                      : "bg-slate-100 text-slate-600 border-slate-200";
+              <ul className="divide-y divide-[#f2f2f2]">
+                {filteredPrompts.map((p) => {
+                  const q = encodeURIComponent(p.query);
+                  const status = p.verifiedStatus;
+                  const askLink =
+                    "h-[26px] px-2 rounded-[5px] text-[12px] text-[#5f6368] hover:text-[#111111] hover:bg-[#f3f4f6] inline-flex items-center gap-1";
                   return (
-                    <div
-                      key={p.id}
-                      className="p-5 flex flex-col justify-between gap-3.5 hover:bg-slate-50/50 transition-colors"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="px-2.5 py-0.5 rounded-full bg-teal-50 text-[#009691] text-[11px] font-semibold border border-teal-200/60">
-                            {p.category}
+                    <li key={p.id} className="px-4 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[13px] text-[#111111]">&ldquo;{p.query}&rdquo;</p>
+                        <p className="text-[12px] text-[#5f6368]">
+                          {p.category} ·{" "}
+                          <span
+                            className={
+                              status === "Cited"
+                                ? "text-[#15803d]"
+                                : status === "Not Cited"
+                                ? "text-[#b45309]"
+                                : ""
+                            }
+                          >
+                            {status === "Cited"
+                              ? "Mentions us"
+                              : status === "Not Cited"
+                              ? "Doesn't mention us"
+                              : "Not checked yet"}
                           </span>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setProbeQuery(p.query);
-                                void handleRunLiveProbe(p.query, p.id);
-                              }}
-                              className="text-[11px] font-bold text-[#009691] hover:underline cursor-pointer"
-                            >
-                              Probe live →
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleDeletePrompt(p.id)}
-                              aria-label="Delete tracked prompt"
-                              className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
-                          </div>
-                        </div>
-                        <p className="text-sm font-semibold text-slate-900 mt-2.5 leading-snug">
-                          &ldquo;{p.query}&rdquo;
                         </p>
                       </div>
-
-                      <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs">
-                        <span
-                          className={`px-2 py-0.5 rounded-md font-semibold text-[11px] border ${statusTone}`}
+                      <div className="flex flex-wrap items-center gap-1 shrink-0">
+                        <a href={`https://chatgpt.com/?q=${q}`} target="_blank" rel="noreferrer" className={askLink}>
+                          ChatGPT <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                        </a>
+                        <a href={`https://www.perplexity.ai/search?q=${q}`} target="_blank" rel="noreferrer" className={askLink}>
+                          Perplexity <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                        </a>
+                        <a href={`https://www.google.com/search?q=${q}`} target="_blank" rel="noreferrer" className={askLink}>
+                          Google <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                        </a>
+                        {techChecks.hasAiKey && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setProbeQuery(p.query);
+                              void handleRunLiveProbe(p.query, p.id);
+                            }}
+                            className={`${askLink} cursor-pointer`}
+                          >
+                            <RefreshCw className="w-3 h-3" aria-hidden="true" /> Run
+                          </button>
+                        )}
+                        <span className="w-px h-4 bg-[#e5e7eb] mx-1" aria-hidden="true" />
+                        <button
+                          type="button"
+                          aria-pressed={status === "Cited"}
+                          onClick={() => void handleMarkPrompt(p.id, "Cited")}
+                          className={`h-[26px] px-2 rounded-[5px] text-[12px] cursor-pointer border ${
+                            status === "Cited"
+                              ? "bg-[#f0fdf4] border-[#bbf7d0] text-[#15803d] font-medium"
+                              : "border-[#e5e7eb] text-[#5f6368] hover:text-[#111111]"
+                          }`}
                         >
-                          {p.verifiedStatus}
-                        </span>
-                        <span className="text-[11px] text-slate-500 truncate">
-                          {p.verifiedStatus === "Not Probed"
-                            ? p.intent
-                            : p.expectedCitation}
-                        </span>
+                          Mentioned
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={status === "Not Cited"}
+                          onClick={() => void handleMarkPrompt(p.id, "Not Cited")}
+                          className={`h-[26px] px-2 rounded-[5px] text-[12px] cursor-pointer border ${
+                            status === "Not Cited"
+                              ? "bg-[#fffbeb] border-[#fde68a] text-[#92400e] font-medium"
+                              : "border-[#e5e7eb] text-[#5f6368] hover:text-[#111111]"
+                          }`}
+                        >
+                          Not mentioned
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeletePrompt(p.id)}
+                          aria-label="Delete question"
+                          className="p-1 text-[#9ca3af] hover:text-[#b91c1c] cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
                       </div>
-                    </div>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             )}
           </section>
         </div>
@@ -1623,28 +1391,28 @@ export default function AiVisibilityPage() {
       {activeTab === "neighborhoods" && (
         <section
           aria-label="Micro-neighborhoods and campus geo-targets"
-          className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs flex flex-col gap-0"
+          className="bg-white border border-[#e8e8e8] rounded-[8px] overflow-hidden flex flex-col gap-0"
         >
-          <div className="px-5 py-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/50">
+          <div className="px-5 py-3.5 border-b border-[#f2f2f2] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-[14px] font-semibold text-[#111111]">
                 Philadelphia Micro-Neighborhoods &amp; Campus Geo-Fences
               </h2>
-              <p className="text-xs text-slate-500 font-medium">
-                Stored in PostgreSQL (`geo_neighborhoods`) and served dynamically in `/llms.txt`
+              <p className="text-xs text-[#5f6368] font-medium">
+                Areas we serve. Listed in /llms.txt so assistants match the shop to local searches.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setShowNeighborForm(!showNeighborForm)}
-              className="h-8 px-3.5 rounded-xl bg-[#009691] hover:bg-[#00827d] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-all shadow-xs shadow-[#009691]/20 shrink-0"
+              className="h-8 px-3.5 rounded-[6px] bg-[#111111] hover:bg-[#222222] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-all  shrink-0"
             >
               <span>{showNeighborForm ? "Cancel" : "+ Add Geo-Target"}</span>
             </button>
           </div>
 
           {showNeighborForm && (
-            <div className="p-5 bg-slate-50/80 border-b border-slate-100 flex flex-col gap-3.5">
+            <div className="p-5 bg-slate-50/80 border-b border-[#f2f2f2] flex flex-col gap-3.5">
               <span className="text-xs font-bold text-slate-800">
                 Target new Philadelphia neighborhood or campus
               </span>
@@ -1654,14 +1422,14 @@ export default function AiVisibilityPage() {
                   placeholder="Target Name (e.g. Spruce Hill)"
                   value={newNeighborName}
                   onChange={(e) => setNewNeighborName(e.target.value)}
-                  className="h-9 px-3 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#009691]/20 focus:border-[#009691]"
+                  className="h-9 px-3 rounded-[6px] border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:border-[#111111]"
                 />
                 <select
                   value={newNeighborType}
                   onChange={(e) =>
                     setNewNeighborType(e.target.value as GeoNeighborhood["type"])
                   }
-                  className="h-9 px-3 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#009691]/20 focus:border-[#009691]"
+                  className="h-9 px-3 rounded-[6px] border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:border-[#111111]"
                 >
                   <option value="Neighborhood">Neighborhood</option>
                   <option value="Campus">Campus</option>
@@ -1673,14 +1441,14 @@ export default function AiVisibilityPage() {
                   placeholder="Radius (e.g. 2.5 mi)"
                   value={newNeighborRadius}
                   onChange={(e) => setNewNeighborRadius(e.target.value)}
-                  className="h-9 px-3 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#009691]/20 focus:border-[#009691]"
+                  className="h-9 px-3 rounded-[6px] border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:border-[#111111]"
                 />
                 <input
                   type="text"
                   placeholder="Zip Codes (comma separated, e.g. 19104, 19139)"
                   value={newNeighborZips}
                   onChange={(e) => setNewNeighborZips(e.target.value)}
-                  className="h-9 px-3 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#009691]/20 focus:border-[#009691]"
+                  className="h-9 px-3 rounded-[6px] border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:border-[#111111]"
                 />
               </div>
               <div className="flex items-center gap-2">
@@ -1689,12 +1457,12 @@ export default function AiVisibilityPage() {
                   placeholder="Key Landmarks (e.g. Clark Park, 40th St Station)"
                   value={newNeighborLandmarks}
                   onChange={(e) => setNewNeighborLandmarks(e.target.value)}
-                  className="flex-1 h-9 px-3 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#009691]/20 focus:border-[#009691]"
+                  className="flex-1 h-9 px-3 rounded-[6px] border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:border-[#111111]"
                 />
                 <button
                   type="button"
                   onClick={() => void handleAddNeighborhood()}
-                  className="h-9 px-4 rounded-xl bg-[#009691] hover:bg-[#00827d] text-white text-xs font-semibold cursor-pointer shadow-xs shadow-[#009691]/20 shrink-0 transition-all"
+                  className="h-9 px-4 rounded-[6px] bg-[#111111] hover:bg-[#222222] text-white text-xs font-semibold cursor-pointer  shrink-0 transition-all"
                 >
                   Save target
                 </button>
@@ -1705,7 +1473,7 @@ export default function AiVisibilityPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/70 text-xs text-slate-600 font-semibold">
+                <tr className="border-b border-[#f2f2f2] bg-slate-50/70 text-xs text-[#5f6368] font-semibold">
                   <th className="py-3 px-5">Geo-Target</th>
                   <th className="py-3 px-3">Type</th>
                   <th className="py-3 px-3">Serviced Store</th>
@@ -1715,7 +1483,7 @@ export default function AiVisibilityPage() {
                   <th className="py-3 px-5 text-right">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#f2f2f2]">
                 {(isAllStores
                   ? neighborhoods
                   : neighborhoods.filter((n) => n.storeId === selectedStoreId)
@@ -1726,13 +1494,13 @@ export default function AiVisibilityPage() {
                       ?.name.replace("SmartFoneDoctor - ", "") || storeShortName;
                   return (
                     <tr key={n.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3.5 px-5 font-bold text-slate-900">{n.name}</td>
+                      <td className="py-3.5 px-5 font-bold text-[#111111]">{n.name}</td>
                       <td className="py-3.5 px-3">
-                        <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-medium">
+                        <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-[#5f6368] text-[11px] font-medium">
                           {n.type}
                         </span>
                       </td>
-                      <td className="py-3.5 px-3 text-slate-500 text-xs font-medium">{stName}</td>
+                      <td className="py-3.5 px-3 text-[#5f6368] text-xs font-medium">{stName}</td>
                       <td className="py-3.5 px-3 font-mono text-xs text-slate-800 font-medium">
                         {n.radius}
                       </td>
@@ -1741,19 +1509,19 @@ export default function AiVisibilityPage() {
                           {n.zipCodes.map((z) => (
                             <span
                               key={z}
-                              className="px-2 py-0.5 rounded-md bg-white border border-slate-200 font-mono text-[11px] text-slate-700 shadow-2xs"
+                              className="px-2 py-0.5 rounded-md bg-white border border-slate-200 font-mono text-[11px] text-slate-700"
                             >
                               {z}
                             </span>
                           ))}
                         </div>
                       </td>
-                      <td className="py-3.5 px-3 text-xs text-slate-500 max-w-[240px] truncate font-medium">
+                      <td className="py-3.5 px-3 text-xs text-[#5f6368] max-w-[240px] truncate font-medium">
                         {n.keyLandmarks.join(" · ")}
                       </td>
                       <td className="py-3.5 px-5 text-right">
                         <div className="inline-flex items-center gap-2 justify-end">
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#009691] bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-200/60">
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#111111] bg-[#f3f4f6] px-2.5 py-0.5 rounded-full border border-[#e5e7eb]">
                             <Check className="w-3 h-3" aria-hidden="true" />
                             <span>{n.status}</span>
                           </span>
@@ -1782,9 +1550,9 @@ export default function AiVisibilityPage() {
       {activeTab === "schema-crawlers" && (
         <section
           aria-label="Schema and crawler directives"
-          className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs"
+          className="bg-white border border-[#e8e8e8] rounded-[8px] overflow-hidden"
         >
-          <div className="px-5 py-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/50">
+          <div className="px-5 py-3.5 border-b border-[#f2f2f2] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white">
             <div className="flex flex-wrap items-center gap-2">
               {[
                 { id: "jsonld" as StudioArtifact, label: "1. Live JSON-LD Schema" },
@@ -1795,10 +1563,10 @@ export default function AiVisibilityPage() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveArtifact(item.id)}
-                  className={`h-8 px-3.5 rounded-xl text-xs font-semibold cursor-pointer transition-all ${
+                  className={`h-8 px-3.5 rounded-[6px] text-xs font-semibold cursor-pointer transition-all ${
                     activeArtifact === item.id
-                      ? "bg-[#009691] text-white shadow-xs shadow-[#009691]/20"
-                      : "bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
+                      ? "bg-[#111111] text-white "
+                      : "bg-slate-100 text-[#5f6368] hover:text-[#111111] hover:bg-slate-200/60"
                   }`}
                 >
                   {item.label}
@@ -1811,10 +1579,10 @@ export default function AiVisibilityPage() {
                 type="button"
                 onClick={() => void runLiveAudit(true)}
                 disabled={isScanning}
-                className="h-8 px-4 rounded-xl bg-[#009691] hover:bg-[#00827d] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all shadow-xs shadow-[#009691]/20 disabled:opacity-60"
+                className="h-8 px-4 rounded-[6px] bg-[#111111] hover:bg-[#222222] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all  disabled:opacity-60"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isScanning ? "animate-spin" : ""}`} />
-                <span>{isScanning ? "Checking…" : "Re-verify Live Site"}</span>
+                <span>{isScanning ? "Checking…" : "Re-check site"}</span>
               </button>
             </div>
           </div>
@@ -1823,34 +1591,34 @@ export default function AiVisibilityPage() {
             <div className="p-5 flex flex-col gap-3.5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h3 className="text-[14px] font-semibold text-[#111111]">
                     {audit?.schema.sampleJsonLd
                       ? "Live JSON-LD Extracted from smartfonedoctor.com"
                       : `Generated Store JSON-LD (${storeShortName})`}
                   </h3>
-                  <p className="text-xs text-slate-500 font-medium">
+                  <p className="text-xs text-[#5f6368] font-medium">
                     Detected @types: {audit?.schema.types.join(", ") || "Pending live check"}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => copyCode("jsonld", displayedJsonLd)}
-                  className="h-8 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-[#009691] inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors self-start sm:self-auto"
+                  className="h-8 px-3 rounded-[6px] border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-[#111111] inline-flex items-center gap-1.5 cursor-pointer transition-colors self-start sm:self-auto"
                 >
                   {copiedKey === "jsonld" ? (
                     <>
-                      <Check className="w-3.5 h-3.5 text-[#009691]" aria-hidden="true" />
-                      <span className="text-[#009691]">Copied</span>
+                      <Check className="w-3.5 h-3.5 text-[#111111]" aria-hidden="true" />
+                      <span className="text-[#111111]">Copied</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+                      <Copy className="w-3.5 h-3.5 text-[#5f6368]" aria-hidden="true" />
                       <span>Copy JSON-LD</span>
                     </>
                   )}
                 </button>
               </div>
-              <pre className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-mono text-slate-800 overflow-x-auto leading-relaxed max-h-[420px]">
+              <pre className="p-4 rounded-[6px] bg-slate-50 border border-[#e8e8e8] text-xs font-mono text-slate-800 overflow-x-auto leading-relaxed max-h-[420px]">
                 {displayedJsonLd}
               </pre>
             </div>
@@ -1860,11 +1628,11 @@ export default function AiVisibilityPage() {
             <div className="p-5 flex flex-col gap-3.5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h3 className="text-[14px] font-semibold text-[#111111]">
                     Live /llms.txt (HTTP {audit?.llmsTxt.status || "—"} ·{" "}
                     {audit?.llmsTxt.bytes.toLocaleString() ?? 0} bytes)
                   </h3>
-                  <p className="text-xs text-slate-500 font-medium">
+                  <p className="text-xs text-[#5f6368] font-medium">
                     Fetched live from {audit?.siteUrl || "https://smartfonedoctor.com"}/llms.txt
                   </p>
                 </div>
@@ -1873,7 +1641,7 @@ export default function AiVisibilityPage() {
                     href="/llms.txt"
                     target="_blank"
                     rel="noreferrer"
-                    className="h-8 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
+                    className="h-8 px-3 rounded-[6px] border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
                   >
                     <span>Open live</span>
                     <ExternalLink className="w-3 h-3" />
@@ -1881,23 +1649,23 @@ export default function AiVisibilityPage() {
                   <button
                     type="button"
                     onClick={() => copyCode("llms", displayedLlmsTxt)}
-                    className="h-8 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-[#009691] inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
+                    className="h-8 px-3 rounded-[6px] border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-[#111111] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
                     {copiedKey === "llms" ? (
                       <>
-                        <Check className="w-3.5 h-3.5 text-[#009691]" aria-hidden="true" />
-                        <span className="text-[#009691]">Copied</span>
+                        <Check className="w-3.5 h-3.5 text-[#111111]" aria-hidden="true" />
+                        <span className="text-[#111111]">Copied</span>
                       </>
                     ) : (
                       <>
-                        <Copy className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+                        <Copy className="w-3.5 h-3.5 text-[#5f6368]" aria-hidden="true" />
                         <span>Copy /llms.txt</span>
                       </>
                     )}
                   </button>
                 </div>
               </div>
-              <pre className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-mono text-slate-800 overflow-x-auto whitespace-pre-wrap leading-relaxed max-h-[420px]">
+              <pre className="p-4 rounded-[6px] bg-slate-50 border border-[#e8e8e8] text-xs font-mono text-slate-800 overflow-x-auto whitespace-pre-wrap leading-relaxed max-h-[420px]">
                 {displayedLlmsTxt}
               </pre>
             </div>
@@ -1907,10 +1675,10 @@ export default function AiVisibilityPage() {
             <div className="p-5 flex flex-col gap-3.5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h3 className="text-[14px] font-semibold text-[#111111]">
                     Live /robots.txt (HTTP {audit?.robots.status || "—"})
                   </h3>
-                  <p className="text-xs text-slate-500 font-medium">
+                  <p className="text-xs text-[#5f6368] font-medium">
                     Fetched live from {audit?.siteUrl || "https://smartfonedoctor.com"}/robots.txt
                   </p>
                 </div>
@@ -1919,7 +1687,7 @@ export default function AiVisibilityPage() {
                     href="/robots.txt"
                     target="_blank"
                     rel="noreferrer"
-                    className="h-8 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
+                    className="h-8 px-3 rounded-[6px] border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
                   >
                     <span>Open live</span>
                     <ExternalLink className="w-3 h-3" />
@@ -1927,36 +1695,36 @@ export default function AiVisibilityPage() {
                   <button
                     type="button"
                     onClick={() => copyCode("robots", displayedRobotsTxt)}
-                    className="h-8 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-[#009691] inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
+                    className="h-8 px-3 rounded-[6px] border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-[#111111] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
                     {copiedKey === "robots" ? (
                       <>
-                        <Check className="w-3.5 h-3.5 text-[#009691]" aria-hidden="true" />
-                        <span className="text-[#009691]">Copied</span>
+                        <Check className="w-3.5 h-3.5 text-[#111111]" aria-hidden="true" />
+                        <span className="text-[#111111]">Copied</span>
                       </>
                     ) : (
                       <>
-                        <Copy className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+                        <Copy className="w-3.5 h-3.5 text-[#5f6368]" aria-hidden="true" />
                         <span>Copy robots.txt</span>
                       </>
                     )}
                   </button>
                 </div>
               </div>
-              <pre className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-mono text-slate-800 overflow-x-auto whitespace-pre-wrap leading-relaxed max-h-[420px]">
+              <pre className="p-4 rounded-[6px] bg-slate-50 border border-[#e8e8e8] text-xs font-mono text-slate-800 overflow-x-auto whitespace-pre-wrap leading-relaxed max-h-[420px]">
                 {displayedRobotsTxt}
               </pre>
             </div>
           )}
 
           {/* Knowledge Graph Entity Identifiers */}
-          <div className="p-5 border-t border-slate-100 bg-slate-50/40 flex flex-col gap-4">
+          <div className="p-5 border-t border-[#f2f2f2] bg-slate-50/40 flex flex-col gap-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-[14px] font-semibold text-[#111111]">
                   Knowledge Graph Entity Identifiers &amp; Canonical sameAs URLs
                 </h3>
-                <p className="text-xs text-slate-500 font-medium">
+                <p className="text-xs text-[#5f6368] font-medium">
                   Real verified Wikidata / Google Knowledge Graph IDs &amp; canonical business links served in /llms.txt and schema.org
                 </p>
               </div>
@@ -1964,7 +1732,7 @@ export default function AiVisibilityPage() {
                 type="button"
                 onClick={() => void handleSaveKgEntity()}
                 disabled={isSavingKg}
-                className="h-8 px-4 rounded-xl bg-[#009691] hover:bg-[#00827d] text-white text-xs font-semibold cursor-pointer shadow-xs shadow-[#009691]/20 transition-all disabled:opacity-60 shrink-0 self-start sm:self-auto"
+                className="h-8 px-4 rounded-[6px] bg-[#111111] hover:bg-[#222222] text-white text-xs font-semibold cursor-pointer  transition-all disabled:opacity-60 shrink-0 self-start sm:self-auto"
               >
                 {isSavingKg ? "Saving…" : "Save Knowledge Graph"}
               </button>
@@ -1980,7 +1748,7 @@ export default function AiVisibilityPage() {
                   value={kgWikidata}
                   onChange={(e) => setKgWikidata(e.target.value)}
                   placeholder="Leave blank if no real Wikidata Q-ID exists yet"
-                  className="w-full h-9 px-3 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white font-mono focus:outline-none focus:ring-2 focus:ring-[#009691]/20 focus:border-[#009691]"
+                  className="w-full h-9 px-3 rounded-[6px] border border-slate-200 text-xs text-slate-800 bg-white font-mono focus:outline-none focus:border-[#111111]"
                 />
               </div>
 
@@ -1993,7 +1761,7 @@ export default function AiVisibilityPage() {
                   value={kgGoogleId}
                   onChange={(e) => setKgGoogleId(e.target.value)}
                   placeholder="Leave blank unless verified in Knowledge Graph Search API"
-                  className="w-full h-9 px-3 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white font-mono focus:outline-none focus:ring-2 focus:ring-[#009691]/20 focus:border-[#009691]"
+                  className="w-full h-9 px-3 rounded-[6px] border border-slate-200 text-xs text-slate-800 bg-white font-mono focus:outline-none focus:border-[#111111]"
                 />
               </div>
             </div>
@@ -2007,7 +1775,7 @@ export default function AiVisibilityPage() {
                 value={kgSameAsText}
                 onChange={(e) => setKgSameAsText(e.target.value)}
                 placeholder="https://maps.google.com/?cid=...&#10;https://www.yelp.com/biz/..."
-                className="w-full p-3 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#009691]/20 focus:border-[#009691]"
+                className="w-full p-3 rounded-[6px] border border-slate-200 text-xs text-slate-800 bg-white font-mono leading-relaxed focus:outline-none focus:border-[#111111]"
               />
             </div>
           </div>
@@ -2020,25 +1788,25 @@ export default function AiVisibilityPage() {
       {activeTab === "guardrails" && (
         <section
           aria-label="Brand truth and anti-hallucination guardrails"
-          className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs"
+          className="bg-white border border-[#e8e8e8] rounded-[8px] overflow-hidden"
         >
-          <div className="px-5 py-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/50">
+          <div className="px-5 py-3.5 border-b border-[#f2f2f2] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-[14px] font-semibold text-[#111111]">
                 Brand Truth &amp; Anti-Hallucination Guardrails
               </h2>
-              <p className="text-xs text-slate-500 font-medium">
-                Canonical facts stored in PostgreSQL (`aeo_brand_guardrails`) and published dynamically to /llms.txt
+              <p className="text-xs text-[#5f6368] font-medium">
+                Facts assistants should get right about the shop. Published in /llms.txt.
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <span className="text-xs text-slate-500 font-semibold hidden sm:inline">
+              <span className="text-xs text-[#5f6368] font-semibold hidden sm:inline">
                 {guardrails.length} canonical facts
               </span>
               <button
                 type="button"
                 onClick={() => setShowGuardForm(!showGuardForm)}
-                className="h-8 px-3.5 rounded-xl bg-[#009691] hover:bg-[#00827d] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-all shadow-xs shadow-[#009691]/20 shrink-0"
+                className="h-8 px-3.5 rounded-[6px] bg-[#111111] hover:bg-[#222222] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-all  shrink-0"
               >
                 <span>{showGuardForm ? "Cancel" : "+ Add Guardrail"}</span>
               </button>
@@ -2046,13 +1814,13 @@ export default function AiVisibilityPage() {
           </div>
 
           {showGuardForm && (
-            <div className="p-5 bg-slate-50/80 border-b border-slate-100 flex flex-col gap-3.5">
+            <div className="p-5 bg-slate-50/80 border-b border-[#f2f2f2] flex flex-col gap-3.5">
               <span className="text-xs font-bold text-slate-800">
                 Add new canonical truth fact
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                  <label className="block text-xs font-medium text-[#5f6368] mb-1">
                     Topic / Category
                   </label>
                   <input
@@ -2060,11 +1828,11 @@ export default function AiVisibilityPage() {
                     placeholder="e.g. Water Damage Diagnostics"
                     value={newGuardTopic}
                     onChange={(e) => setNewGuardTopic(e.target.value)}
-                    className="w-full h-9 px-3 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#009691]/20 focus:border-[#009691]"
+                    className="w-full h-9 px-3 rounded-[6px] border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:border-[#111111]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                  <label className="block text-xs font-medium text-[#5f6368] mb-1">
                     Verified Sources (comma separated)
                   </label>
                   <input
@@ -2072,12 +1840,12 @@ export default function AiVisibilityPage() {
                     placeholder="e.g. Website, GBP, Service Menu"
                     value={newGuardSources}
                     onChange={(e) => setNewGuardSources(e.target.value)}
-                    className="w-full h-9 px-3 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#009691]/20 focus:border-[#009691]"
+                    className="w-full h-9 px-3 rounded-[6px] border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:border-[#111111]"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
+                <label className="block text-xs font-medium text-[#5f6368] mb-1">
                   Customer Query / Claim
                 </label>
                 <input
@@ -2085,33 +1853,33 @@ export default function AiVisibilityPage() {
                   placeholder="e.g. Does Smart Fone Doctor repair liquid damaged iPhones or laptops?"
                   value={newGuardClaim}
                   onChange={(e) => setNewGuardClaim(e.target.value)}
-                  className="w-full h-9 px-3 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#009691]/20 focus:border-[#009691]"
+                  className="w-full h-9 px-3 rounded-[6px] border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:border-[#111111]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  Canonical Ground Truth Answer (Fed to LLMs)
+                <label className="block text-xs font-medium text-[#5f6368] mb-1">
+                  Correct answer
                 </label>
                 <textarea
                   rows={2}
                   placeholder="e.g. Yes, all 3 Philadelphia stores perform ultrasonic motherboard cleaning and diagnostics with same-day turnaround."
                   value={newGuardAnswer}
                   onChange={(e) => setNewGuardAnswer(e.target.value)}
-                  className="w-full p-3 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#009691]/20 focus:border-[#009691]"
+                  className="w-full p-3 rounded-[6px] border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:border-[#111111]"
                 />
               </div>
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowGuardForm(false)}
-                  className="h-8 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer transition-colors"
+                  className="h-8 px-3.5 rounded-[6px] border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleAddGuardrail()}
-                  className="h-8 px-4 rounded-xl bg-[#009691] hover:bg-[#00827d] text-white text-xs font-semibold cursor-pointer shadow-xs shadow-[#009691]/20 transition-all"
+                  className="h-8 px-4 rounded-[6px] bg-[#111111] hover:bg-[#222222] text-white text-xs font-semibold cursor-pointer  transition-all"
                 >
                   Save guardrail
                 </button>
@@ -2119,7 +1887,7 @@ export default function AiVisibilityPage() {
             </div>
           )}
 
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#f2f2f2]">
             {guardrails.map((g) => (
               <div
                 key={g.id}
@@ -2127,8 +1895,8 @@ export default function AiVisibilityPage() {
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-slate-900">{g.topic}</span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-teal-50 text-[#009691] text-[11px] font-semibold border border-teal-200/60">
+                    <span className="text-[14px] font-semibold text-[#111111]">{g.topic}</span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#f3f4f6] text-[#111111] text-[11px] font-semibold border border-[#e5e7eb]">
                       {g.status}
                     </span>
                   </div>
@@ -2137,7 +1905,7 @@ export default function AiVisibilityPage() {
                       {g.sourcesVerified.map((src) => (
                         <span
                           key={src}
-                          className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-medium text-slate-600 shadow-2xs"
+                          className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-medium text-[#5f6368]"
                         >
                           {src}
                         </span>
@@ -2155,10 +1923,10 @@ export default function AiVisibilityPage() {
                 </div>
 
                 <div className="text-xs sm:text-[13px]">
-                  <p className="text-slate-500 italic font-medium">
+                  <p className="text-[#5f6368] italic font-medium">
                     &ldquo;{g.claim}&rdquo;
                   </p>
-                  <p className="text-slate-900 font-medium mt-1 leading-relaxed">
+                  <p className="text-[#111111] font-medium mt-1 leading-relaxed">
                     {g.canonicalAnswer}
                   </p>
                 </div>

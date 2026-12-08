@@ -178,18 +178,22 @@ export default function ListingsPage() {
     setEditingTarget(null);
   };
 
+  // Generic "not synced" notes repeat on every row; only show notes that say something specific.
+  const specificIssue = (issue?: string) =>
+    issue && !/^(not yet synced|added from catalog)/i.test(issue.trim()) ? issue : null;
+
   return (
-    <div className="flex-1 min-w-0 w-full px-4 sm:px-6 py-5 flex flex-col gap-4 overflow-x-hidden">
-      {/* 1. CANVAS TITLE ROW + UNDERLINE TABS */}
+    <div className="flex-1 min-w-0 w-full px-4 sm:px-6 py-5 flex flex-col gap-5 overflow-x-hidden">
+      
       <div className="flex flex-col gap-3">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div>
-            <h1 className="text-[22px] sm:text-[24px] font-semibold text-[#111111] tracking-[-0.02em] leading-tight">
+            <h1 className="text-[20px] font-semibold text-[#111111] tracking-tight">
               Directory listings
             </h1>
-            <p className="text-[14px] text-[#5f6368] mt-1">
+            <p className="text-[13px] text-[#5f6368] mt-0.5">
               {isLoading ? (
-                "Loading directory citations from PostgreSQL…"
+                "Loading listings…"
               ) : isAllStores ? (
                 <>
                   {metrics.synced} of {metrics.total} store citations synced across{" "}
@@ -200,11 +204,10 @@ export default function ListingsPage() {
                 </>
               ) : (
                 <>
-                  {metrics.synced} of {metrics.total} directories synced for{" "}
+                  {metrics.synced} of {metrics.total} listings claimed for{" "}
                   <span className="text-[#111111] font-medium">{storeShortName}</span>
-                  {metrics.firstIssue
-                    ? ` · ${metrics.firstIssue.name}: ${metrics.firstIssue.stores[selectedStoreId]?.issue}`
-                    : ` · ${metrics.missing} unclaimed citations`}
+                  {metrics.mismatch > 0 && ` · ${metrics.mismatch} with wrong details`}
+                  {metrics.missing > 0 && ` · ${metrics.missing} to claim`}
                 </>
               )}
             </p>
@@ -253,7 +256,7 @@ export default function ListingsPage() {
         </div>
       )}
 
-      {/* 2. DIVIDED KPI STRIP (1 container split by 1px hairlines, no duplicate filter underline) */}
+      {/* Summary */}
       <div
         role="region"
         aria-label="Citation summary metrics"
@@ -261,7 +264,7 @@ export default function ListingsPage() {
       >
         <div className="p-4 flex flex-col justify-between border-b lg:border-b-0 border-r border-[#eaeaea]">
           <span className="text-[12px] text-[#5f6368]">
-            NAP accuracy ({isAllStores ? "all 3 stores" : storeShortName})
+            Details match ({isAllStores ? "all stores" : storeShortName})
           </span>
           <div className="mt-1.5 flex items-baseline gap-2">
             <span className="text-[28px] font-semibold text-[#111111] tabular-nums leading-none">
@@ -274,19 +277,19 @@ export default function ListingsPage() {
         </div>
 
         <div className="p-4 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-[#eaeaea]">
-          <span className="text-[12px] text-[#5f6368]">Synced listings</span>
+          <span className="text-[12px] text-[#5f6368]">Claimed</span>
           <div className="mt-1.5 flex items-baseline gap-2">
             <span className="text-[24px] font-normal text-[#111111] tabular-nums leading-none">
               {metrics.synced}
             </span>
             <span className="text-[12px] text-[#247b50] tabular-nums">
-              /{metrics.total} verified
+              of {metrics.total}
             </span>
           </div>
         </div>
 
         <div className="p-4 flex flex-col justify-between border-r border-[#eaeaea]">
-          <span className="text-[12px] text-[#5f6368]">NAP mismatches</span>
+          <span className="text-[12px] text-[#5f6368]">Wrong details</span>
           <div className="mt-1.5 flex items-baseline gap-2">
             <span className="text-[24px] font-normal text-[#111111] tabular-nums leading-none">
               {metrics.mismatch}
@@ -296,13 +299,13 @@ export default function ListingsPage() {
                 metrics.mismatch > 0 ? "text-[#92400e]" : "text-[#5f6368]"
               }`}
             >
-              {metrics.mismatch > 0 ? "hours or address drift" : "0 issues"}
+              {metrics.mismatch > 0 ? "hours or address differ" : "none"}
             </span>
           </div>
         </div>
 
         <div className="p-4 flex flex-col justify-between">
-          <span className="text-[12px] text-[#5f6368]">Unclaimed listings</span>
+          <span className="text-[12px] text-[#5f6368]">To claim</span>
           <div className="mt-1.5 flex items-baseline gap-2">
             <span className="text-[24px] font-normal text-[#111111] tabular-nums leading-none">
               {metrics.missing}
@@ -312,13 +315,13 @@ export default function ListingsPage() {
                 metrics.missing > 0 ? "text-[#c4242a]" : "text-[#5f6368]"
               }`}
             >
-              {metrics.missing > 0 ? "unclaimed" : "all claimed"}
+              {metrics.missing > 0 ? "see Claim & add" : "all claimed"}
             </span>
           </div>
         </div>
       </div>
 
-      {/* 3. CANONICAL STORE NAP RECORD (Shown when a single store is active — no duplicate store pills) */}
+      {/* The store's official details, to paste into directories */}
       {!isAllStores && (
         <section
           aria-label="Canonical store NAP record"
@@ -327,7 +330,7 @@ export default function ListingsPage() {
           <div className="px-4 py-2.5 border-b border-[#f2f2f2] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-[13px]">
               <span className="font-medium text-[#111111]">
-                Canonical store record
+                Official store details
               </span>
               <span className="text-[#5f6368]">· {storeShortName}</span>
             </div>
@@ -563,9 +566,9 @@ export default function ListingsPage() {
                       </div>
                     </div>
 
-                    {entry.issue && (
+                    {specificIssue(entry.issue) && (
                       <p className="text-[12px] text-[#92400e] mt-0.5">
-                        {entry.issue}
+                        {specificIssue(entry.issue)}
                       </p>
                     )}
                   </div>
@@ -580,8 +583,8 @@ export default function ListingsPage() {
                   <tr className="h-[38px] border-b border-[#e5e7eb] text-[12px] font-normal text-[#5f6368]">
                     <th className="px-4 font-normal w-[28%]">Directory</th>
                     <th className="px-4 font-normal w-[20%]">Status &amp; sync</th>
-                    <th className="px-4 font-normal w-[26%]">Discrepancy / audit note</th>
-                    <th className="px-4 font-normal text-right w-[10%]">NAP &amp; rating</th>
+                    <th className="px-4 font-normal w-[26%]">Note</th>
+                    <th className="px-4 font-normal text-right w-[10%]">Match · rating</th>
                     <th className="px-4 font-normal text-right w-[16%]">Action</th>
                   </tr>
                 </thead>
@@ -616,13 +619,15 @@ export default function ListingsPage() {
                           </div>
                         </td>
                         <td className="px-4 py-2 text-[13px] min-w-0">
-                          {entry.issue ? (
+                          {specificIssue(entry.issue) ? (
                             <span
                               className="text-[#92400e] line-clamp-2"
                               title={entry.issue}
                             >
-                              {entry.issue}
+                              {specificIssue(entry.issue)}
                             </span>
+                          ) : entry.status === "Missing" ? (
+                            <span className="text-[#6b6b6b]">Not claimed yet</span>
                           ) : (
                             <span className="text-[#6b6b6b]">
                               Matches store record
@@ -631,7 +636,7 @@ export default function ListingsPage() {
                         </td>
                         <td className="px-4 py-2 text-right tabular-nums">
                           <div className="font-medium text-[#111111]">
-                            {entry.napMatch}%
+                            {entry.status === "Missing" ? "—" : `${entry.napMatch}%`}
                           </div>
                           <div className="text-[12px] text-[#5f6368]">
                             {entry.rating ? `${entry.rating.toFixed(1)} /5` : "—"}

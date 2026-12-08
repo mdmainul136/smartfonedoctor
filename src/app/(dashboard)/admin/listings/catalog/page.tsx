@@ -17,10 +17,6 @@ import {
   Copy,
   Search,
   X,
-  Layers,
-  Globe,
-  ShieldCheck,
-  ArrowRight,
 } from "lucide-react";
 
 export default function ListingsCatalogPage() {
@@ -149,213 +145,197 @@ export default function ListingsCatalogPage() {
     setShowCustomModal(false);
   };
 
+  // Claim the highest-authority directories first: they carry the most weight
+  // with Google and the AI assistants that read these listings.
+  const claimQueue = [...missingInActiveList].sort((a, b) => b.authority - a.authority);
+  const nextUp = claimQueue[0];
+  const claimedCount = directories.filter(
+    (d) => d.stores[selectedStoreId]?.status === "Synced"
+  ).length;
+
+  // Generic "not synced" notes repeat on every row; only show notes that say something specific.
+  const specificIssue = (issue?: string) =>
+    issue && !/^(not yet synced|added from catalog)/i.test(issue.trim()) ? issue : null;
+
+  const btnPrimary =
+    "h-[30px] px-3 rounded-[6px] bg-[#111111] hover:bg-[#222222] text-white text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer";
+  const btnSecondary =
+    "h-[30px] px-3 rounded-[6px] border border-[#d1d5db] bg-white hover:bg-[#f9fafb] text-[12px] font-medium text-[#111111] inline-flex items-center gap-1.5 transition-colors cursor-pointer";
+  const inputClass =
+    "w-full h-[34px] px-2.5 rounded-[6px] border border-[#d1d5db] bg-white text-[13px] focus:outline-none focus:border-[#111111]";
+
   return (
-    <div className="flex-1 min-w-0 w-full px-4 sm:px-6 py-6 flex flex-col gap-6 overflow-x-hidden antialiased">
-      {/* 1. MATERIAL 3 HERO HEADER (Brand Teal & Elevated Surface) */}
-      <div className="rounded-3xl bg-white p-5 sm:p-7 border border-teal-100/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-[#009691] text-white flex items-center justify-center shadow-md shadow-[#009691]/25 shrink-0">
-            <Layers className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-tight">
-                Directory catalog
-              </h1>
-              <span className="inline-flex items-center gap-1 rounded-full bg-teal-100/80 text-[#009691] text-[11px] font-semibold px-2.5 py-0.5">
-                {storeShortName}
-              </span>
-            </div>
-            <p className="text-xs sm:text-sm text-slate-600 font-medium mt-0.5">
-              {missingInActiveList.length} unclaimed listings · {CATALOG_DIRECTORIES.length} mainstream US directories feeding local AI visibility
+    <div className="flex-1 min-w-0 w-full px-4 sm:px-6 py-5 flex flex-col gap-5 overflow-x-hidden">
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-[20px] font-semibold text-[#111111] tracking-tight">
+              Directory listings
+              <span className="ml-2 text-[12px] font-normal text-[#5f6368]">· {storeShortName}</span>
+            </h1>
+            <p className="text-[13px] text-[#5f6368] mt-0.5">
+              Claim the listings you&apos;re missing, starting with the ones that matter most.
             </p>
           </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button type="button" onClick={copyStoreNap} className={btnSecondary}>
+              {copiedNap ? (
+                <Check className="w-3.5 h-3.5 text-[#15803d]" aria-hidden="true" />
+              ) : (
+                <Copy className="w-3.5 h-3.5 text-[#5f6368]" aria-hidden="true" />
+              )}
+              <span>{copiedNap ? "Copied" : "Copy store info"}</span>
+            </button>
+            <button type="button" onClick={() => setShowCustomModal(true)} className={btnPrimary}>
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Add directory</span>
+            </button>
+          </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={copyStoreNap}
-            className="h-9 px-4 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            {copiedNap ? (
-              <>
-                <Check className="w-3.5 h-3.5 text-[#009691]" />
-                <span className="text-[#009691]">Copied Store NAP</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-3.5 h-3.5 text-slate-500" />
-                <span>Copy {storeShortName} NAP</span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowCustomModal(true)}
-            className="h-9 px-4 rounded-xl bg-[#009691] hover:bg-[#00827d] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm shadow-[#009691]/25 transition-all cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Custom directory</span>
-          </button>
-        </div>
+        <ListingsNav />
       </div>
 
-      {/* Navigation Sub-Links */}
-      <ListingsNav />
-
-      {/* Material 3 Metric Tiles */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs hover:shadow-sm transition-all flex flex-col justify-between">
-          <span className="text-xs font-medium text-slate-500">Unclaimed for Location</span>
-          <div className="flex items-baseline gap-2 mt-2">
-            <span className="text-2xl font-bold text-slate-900 tabular-nums leading-none">
-              {missingInActiveList.length}
-            </span>
-            <span className="text-xs font-semibold text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
-              in active queue
-            </span>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          { label: "To claim", value: missingInActiveList.length, sub: `for ${storeShortName}` },
+          { label: "Claimed", value: claimedCount, sub: `of ${directories.length} tracked` },
+          {
+            label: "Not tracked yet",
+            value: CATALOG_DIRECTORIES.filter((c) => !directories.some((d) => d.id === c.id)).length,
+            sub: "in the catalog below",
+          },
+          {
+            label: "Highest-value gap",
+            value: nextUp ? `DA ${nextUp.authority}` : "None",
+            sub: nextUp ? nextUp.name : "Everything tracked is claimed",
+          },
+        ].map((card) => (
+          <div key={card.label} className="bg-white border border-[#e8e8e8] rounded-[8px] p-4 flex flex-col gap-1.5">
+            <span className="text-[12px] font-medium text-[#5f6368]">{card.label}</span>
+            <span className="text-[24px] font-semibold text-[#111111] tabular-nums leading-none">{card.value}</span>
+            <span className="text-[11px] text-[#5f6368] truncate">{card.sub}</span>
           </div>
-        </div>
-
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs hover:shadow-sm transition-all flex flex-col justify-between">
-          <span className="text-xs font-medium text-slate-500">Claimed for Location</span>
-          <div className="flex items-baseline gap-2 mt-2">
-            <span className="text-2xl font-bold text-slate-900 tabular-nums leading-none">
-              {
-                directories.filter(
-                  (d) => d.stores[selectedStoreId]?.status === "Synced"
-                ).length
-              }
-            </span>
-            <span className="text-xs font-semibold text-[#009691] bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-200/60">
-              of {directories.length} tracked
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs hover:shadow-sm transition-all flex flex-col justify-between">
-          <span className="text-xs font-medium text-slate-500">Mainstream Directory Catalog</span>
-          <div className="flex items-baseline gap-2 mt-2">
-            <span className="text-2xl font-bold text-slate-900 tabular-nums leading-none">
-              {CATALOG_DIRECTORIES.length}
-            </span>
-            <span className="text-xs font-semibold text-[#009691] bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-200/60">
-              high-DA sources
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs hover:shadow-sm transition-all flex flex-col justify-between">
-          <span className="text-xs font-medium text-slate-500">Core Authority Score</span>
-          <div className="flex items-baseline gap-2 mt-2">
-            <span className="text-xl font-bold text-[#009691] leading-none">
-              DA 100
-            </span>
-            <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200/60">
-              Tier 1 Maps
-            </span>
-          </div>
-        </div>
+        ))}
       </div>
 
-      {/* 2. UNCLAIMED CITATIONS QUEUE FOR SELECTED STORE (Material 3 Layered Surface) */}
-      <section
-        aria-label="Unclaimed citations queue"
-        className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs"
-      >
-        <div className="px-5 py-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/50">
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-bold text-slate-900">
-              Unclaimed listings in active list ({missingInActiveList.length})
-            </h2>
-            <span className="text-xs text-slate-500 font-medium">· {storeShortName}</span>
+      {/* Next up: one clear action instead of a wall of identical rows */}
+      {nextUp && (
+        <section
+          aria-label="Next listing to claim"
+          className="bg-white border border-[#e8e8e8] rounded-[8px] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        >
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium text-[#5f6368] uppercase tracking-wide">Next up</p>
+            <p className="mt-1 text-[15px] font-semibold text-[#111111]">
+              Claim {nextUp.name}
+              <span className="ml-2 text-[12px] font-normal text-[#5f6368]">
+                {nextUp.domain} · DA {nextUp.authority}
+              </span>
+            </p>
+            <ol className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[#5f6368]">
+              <li>1. Open the portal (store info is copied for you)</li>
+              <li>2. Paste name, address, phone and hours</li>
+              <li>3. Come back and mark it claimed</li>
+            </ol>
           </div>
-          <span className="text-xs text-slate-500 font-medium">
-            Opening a portal automatically copies the canonical store NAP to your clipboard
-          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <a
+              href={nextUp.claimPortalUrl}
+              target="_blank"
+              rel="noreferrer"
+              onClick={copyStoreNap}
+              className={btnSecondary}
+            >
+              <span>Open portal</span>
+              <ExternalLink className="w-3.5 h-3.5 text-[#5f6368]" aria-hidden="true" />
+            </a>
+            <button
+              type="button"
+              onClick={() => handleQuickClaimActive(nextUp.id, nextUp.claimPortalUrl)}
+              className={btnPrimary}
+            >
+              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Mark claimed</span>
+            </button>
+          </div>
+        </section>
+      )}
+
+      <section aria-label="Listings to claim" className="bg-white border border-[#e8e8e8] rounded-[8px] overflow-hidden">
+        <div className="px-4 py-3 border-b border-[#e5e7eb] flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+          <h2 className="text-[14px] font-semibold text-[#111111]">
+            To claim
+            <span className="ml-1.5 text-[12px] font-normal text-[#5f6368] tabular-nums">
+              {claimQueue.length}
+            </span>
+          </h2>
+          <span className="text-[12px] text-[#5f6368]">Highest authority first</span>
         </div>
 
-        {missingInActiveList.length === 0 ? (
-          <div className="px-5 py-8 text-center text-xs sm:text-sm text-slate-500 font-medium bg-slate-50/30">
-            All tracked directories are claimed for {storeShortName}. Add more mainstream citations from the catalog below to boost AI visibility.
+        {claimQueue.length === 0 ? (
+          <div className="px-4 py-8 text-center text-[13px] text-[#5f6368]">
+            Every tracked directory is claimed for {storeShortName}. Add more from the catalog below.
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
-            {missingInActiveList.map((dir) => {
-              const entry = dir.stores[selectedStoreId];
+          <ul className="divide-y divide-[#f2f2f2]">
+            {claimQueue.map((dir, i) => {
+              const note = specificIssue(dir.stores[selectedStoreId]?.issue);
               return (
-                <div
+                <li
                   key={dir.id}
-                  className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors"
+                  className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#fafafa] transition-colors"
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-slate-900">
-                        {dir.name}
-                      </span>
-                      <span className="text-xs text-slate-500 font-medium">
-                        {dir.domain} · {dir.syncMode}
-                      </span>
-                    </div>
-                    {entry.issue && (
-                      <p className="text-xs font-medium text-rose-700 mt-0.5">
-                        {entry.issue}
+                  <div className="min-w-0 flex items-start gap-3">
+                    <span className="w-5 text-[12px] text-[#9ca3af] tabular-nums pt-px">{i + 1}</span>
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-medium text-[#111111]">{dir.name}</p>
+                      <p className="text-[12px] text-[#5f6368] truncate">
+                        {dir.domain} · DA {dir.authority} · {dir.syncMode}
                       </p>
-                    )}
+                      {note && <p className="text-[12px] text-[#b45309] mt-0.5">{note}</p>}
+                    </div>
                   </div>
-
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-[11px] font-bold tabular-nums">
-                      DA {dir.authority}
-                    </span>
+                  <div className="flex items-center gap-2 shrink-0 pl-8 sm:pl-0">
                     <a
                       href={dir.claimPortalUrl}
                       target="_blank"
                       rel="noreferrer"
                       onClick={copyStoreNap}
-                      className="h-8 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-[#009691] inline-flex items-center gap-1 transition-colors shadow-xs"
+                      className={btnSecondary}
                     >
                       <span>Open portal</span>
-                      <ExternalLink className="w-3 h-3 text-slate-400" />
+                      <ExternalLink className="w-3 h-3 text-[#5f6368]" aria-hidden="true" />
                     </a>
                     <button
                       type="button"
-                      onClick={() =>
-                        handleQuickClaimActive(dir.id, dir.claimPortalUrl)
-                      }
-                      className="h-8 px-3.5 rounded-xl bg-[#009691] hover:bg-[#00827d] text-white text-xs font-semibold inline-flex items-center gap-1 shadow-xs shadow-[#009691]/20 transition-all cursor-pointer"
+                      onClick={() => handleQuickClaimActive(dir.id, dir.claimPortalUrl)}
+                      className={btnSecondary}
                     >
-                      <span>Mark claimed</span>
+                      Mark claimed
                     </button>
                   </div>
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
       </section>
 
-      {/* 3. MAINSTREAM DIRECTORY CATALOG TABLE (Material 3 Surface & Brand Accents) */}
-      <section
-        aria-label="Mainstream US directory catalog"
-        className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs"
-      >
-        <div className="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/50">
+      <section aria-label="Directory catalog" className="bg-white border border-[#e8e8e8] rounded-[8px] overflow-hidden">
+        <div className="px-4 py-3 border-b border-[#e5e7eb] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-slate-900">
-              Mainstream Directory Catalog ({filteredCatalog.length})
+            <h2 className="text-[14px] font-semibold text-[#111111]">
+              Catalog
+              <span className="ml-1.5 text-[12px] font-normal text-[#5f6368] tabular-nums">
+                {filteredCatalog.length}
+              </span>
             </h2>
-            <p className="text-xs text-slate-500 font-medium">
-              Directories where the business is not listed yet
-            </p>
+            <p className="text-[12px] text-[#5f6368]">Well-known US directories you can start tracking</p>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
               <Search
-                className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-3.5 h-3.5 text-[#9ca3af] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -364,271 +344,179 @@ export default function ListingsCatalogPage() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search BBB, Foursquare, Angi…"
                 aria-label="Search catalog"
-                className="h-9 w-48 sm:w-56 pl-9 pr-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#009691]/20 focus:border-[#009691] shadow-2xs"
+                className="h-[30px] w-52 pl-8 pr-2.5 rounded-[6px] border border-[#d1d5db] bg-white text-[12px] focus:outline-none focus:border-[#111111]"
               />
             </div>
-
             <select
-              aria-label="Filter by authority tier"
+              aria-label="Filter by tier"
               value={tierFilter}
-              onChange={(e) =>
-                setTierFilter(e.target.value as "All" | DirectoryTier)
-              }
-              className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#009691]/20 focus:border-[#009691] shadow-2xs"
+              onChange={(e) => setTierFilter(e.target.value as "All" | DirectoryTier)}
+              className="h-[30px] px-2 rounded-[6px] border border-[#d1d5db] bg-white text-[12px] focus:outline-none focus:border-[#111111] cursor-pointer"
             >
               <option value="All">All tiers</option>
-              <option value="Tier 1 (Core Maps & Reviews)">
-                Tier 1 · Core maps &amp; reviews
-              </option>
-              <option value="Tier 2 (Major Citations)">
-                Tier 2 · Major citations
-              </option>
-              <option value="Tier 3 (Local & Niche)">
-                Tier 3 · Local &amp; niche
-              </option>
+              <option value="Tier 1 (Core Maps & Reviews)">Tier 1 · Maps &amp; reviews</option>
+              <option value="Tier 2 (Major Citations)">Tier 2 · Major citations</option>
+              <option value="Tier 3 (Local & Niche)">Tier 3 · Local &amp; niche</option>
             </select>
           </div>
         </div>
 
-        {/* Mobile & Tablet Rows (< lg) */}
-        <div className="lg:hidden divide-y divide-slate-100">
+        <ul className="divide-y divide-[#f2f2f2]">
+          {filteredCatalog.length === 0 && (
+            <li className="px-4 py-8 text-center text-[13px] text-[#5f6368]">No directories match.</li>
+          )}
           {filteredCatalog.map((item) => {
             const alreadyAdded = directories.some((d) => d.id === item.id);
             return (
-              <div key={item.id} className="p-4 flex flex-col gap-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-sm font-bold text-slate-900 truncate">
-                      {item.name}
-                    </div>
-                    <div className="text-xs text-slate-500 font-medium truncate mt-0.5">
-                      {item.domain} · {item.category} · {item.syncMode} · DA {item.authority}
-                    </div>
-                  </div>
+              <li
+                key={item.id}
+                className="px-4 py-3 grid grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_auto] gap-x-6 gap-y-2 items-center hover:bg-[#fafafa] transition-colors"
+              >
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-[#111111] truncate">{item.name}</p>
+                  <p className="text-[12px] text-[#5f6368] truncate">
+                    {item.domain} · DA {item.authority} · {item.category}
+                  </p>
                 </div>
-                <p className="text-xs text-slate-600 leading-relaxed">{item.description}</p>
-                <div className="flex items-center justify-end gap-2 pt-1">
+                <p className="text-[12px] text-[#5f6368] line-clamp-2" title={item.description}>
+                  {item.description}
+                </p>
+                <div className="flex items-center gap-2 lg:justify-end">
                   {alreadyAdded ? (
-                    <span className="h-7 px-3 rounded-full bg-teal-50 text-[#009691] border border-teal-200/60 text-xs font-semibold inline-flex items-center gap-1">
-                      <Check className="w-3 h-3" />
-                      <span>In active list</span>
+                    <span className="text-[12px] text-[#15803d] inline-flex items-center gap-1">
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      Tracking
                     </span>
                   ) : (
                     <>
                       <button
                         type="button"
                         onClick={() => handleAddCatalogItem(item, false)}
-                        className="h-8 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:text-[#009691] cursor-pointer shadow-xs transition-colors"
+                        title="Track it and add it to the claim list"
+                        className={btnSecondary}
                       >
-                        + Add to queue
+                        <Plus className="w-3.5 h-3.5 text-[#5f6368]" aria-hidden="true" />
+                        Track
                       </button>
                       <button
                         type="button"
                         onClick={() => handleAddCatalogItem(item, true)}
-                        className="h-8 px-3.5 rounded-xl bg-[#009691] hover:bg-[#00827d] text-white text-xs font-semibold shadow-xs shadow-[#009691]/20 cursor-pointer transition-all"
+                        title="You already have a listing there: track it as claimed"
+                        className="h-[30px] px-2.5 rounded-[6px] text-[12px] text-[#5f6368] hover:text-[#111111] hover:bg-[#f3f4f6] cursor-pointer"
                       >
-                        Add &amp; sync
+                        Already listed
                       </button>
                     </>
                   )}
                 </div>
-              </div>
+              </li>
             );
           })}
-        </div>
-
-        {/* Desktop Table (lg+): 4 balanced columns */}
-        <div className="hidden lg:block w-full">
-          <table className="w-full table-fixed text-left border-collapse">
-            <thead>
-              <tr className="h-10 border-b border-slate-100 bg-slate-50/70 text-xs font-semibold text-slate-600">
-                <th className="px-5 font-semibold w-[28%]">Directory &amp; category</th>
-                <th className="px-4 font-semibold w-[18%]">Sync &amp; authority</th>
-                <th className="px-4 font-semibold w-[32%]">Role in AI Visibility</th>
-                <th className="px-5 font-semibold text-right w-[22%]">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-xs sm:text-[13px]">
-              {filteredCatalog.map((item) => {
-                const alreadyAdded = directories.some((d) => d.id === item.id);
-                return (
-                  <tr
-                    key={item.id}
-                    className="hover:bg-slate-50/70 transition-colors"
-                  >
-                    <td className="px-5 py-3.5 min-w-0">
-                      <div className="font-bold text-slate-900 truncate">
-                        {item.name}
-                      </div>
-                      <div className="text-xs text-slate-500 font-medium truncate mt-0.5">
-                        {item.domain} · {item.category}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 min-w-0">
-                      <div className="text-xs font-semibold text-slate-800 truncate">
-                        {item.syncMode}
-                      </div>
-                      <div className="text-xs text-slate-500 tabular-nums font-mono mt-0.5">
-                        DA {item.authority}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 text-xs text-slate-600 min-w-0 font-medium">
-                      <span className="line-clamp-2" title={item.description}>
-                        {item.description}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                      {alreadyAdded ? (
-                        <span className="h-7 px-3 rounded-full bg-teal-50 text-[#009691] border border-teal-200/60 text-xs font-semibold inline-flex items-center gap-1">
-                          <Check className="w-3 h-3" />
-                          <span>In active list</span>
-                        </span>
-                      ) : (
-                        <div className="inline-flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleAddCatalogItem(item, false)}
-                            className="h-8 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-[#009691] transition-colors cursor-pointer shadow-xs"
-                          >
-                            + Add to queue
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleAddCatalogItem(item, true)}
-                            className="h-8 px-3.5 rounded-xl bg-[#009691] hover:bg-[#00827d] text-white text-xs font-semibold shadow-xs shadow-[#009691]/20 transition-all cursor-pointer"
-                          >
-                            Add &amp; sync
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        </ul>
       </section>
 
-      {/* MODAL: ADD CUSTOM DIRECTORY (Material 3 Dialog) */}
       {showCustomModal && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="custom-dir-title"
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+          onClick={(e) => e.target === e.currentTarget && setShowCustomModal(false)}
         >
-          <div className="bg-white border border-slate-200 rounded-3xl shadow-xl w-full max-w-md overflow-hidden">
-            <div className="px-6 py-4.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+          <div className="bg-white border border-[#e5e7eb] rounded-[10px] shadow-xl w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#f2f2f2] flex items-start justify-between gap-3">
               <div>
-                <h2
-                  id="custom-dir-title"
-                  className="text-base font-bold text-slate-900"
-                >
-                  Add Custom Directory
+                <h2 id="custom-dir-title" className="text-[15px] font-semibold text-[#111111]">
+                  Add a directory
                 </h2>
-                <p className="text-xs text-slate-500 font-medium mt-0.5">
-                  Adds citation tracking across all 3 Philadelphia locations
-                </p>
+                <p className="text-[12px] text-[#5f6368] mt-0.5">Tracked for all three locations</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowCustomModal(false)}
-                aria-label="Close dialog"
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer transition-colors"
+                aria-label="Close"
+                className="p-1 rounded-[6px] text-[#5f6368] hover:bg-[#f3f4f6] cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
-            <form
-              onSubmit={handleAddCustomSubmit}
-              className="p-6 flex flex-col gap-4 text-xs sm:text-[13px]"
-            >
+            <form onSubmit={handleAddCustomSubmit} className="p-5 flex flex-col gap-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Directory name
+                <label htmlFor="cd-name" className="block text-[12px] font-medium text-[#111111] mb-1">
+                  Name
                 </label>
                 <input
+                  id="cd-name"
                   type="text"
                   required
                   value={customName}
                   onChange={(e) => setCustomName(e.target.value)}
-                  placeholder="e.g., RepairPal, Philly Inquirer Directory"
-                  className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#009691]/20 focus:border-[#009691]"
+                  placeholder="e.g. RepairPal"
+                  className={inputClass}
                 />
               </div>
-
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label htmlFor="cd-domain" className="block text-[12px] font-medium text-[#111111] mb-1">
                     Domain
                   </label>
                   <input
+                    id="cd-domain"
                     type="text"
                     value={customDomain}
                     onChange={(e) => setCustomDomain(e.target.value)}
                     placeholder="repairpal.com"
-                    className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#009691]/20 focus:border-[#009691]"
+                    className={inputClass}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label htmlFor="cd-category" className="block text-[12px] font-medium text-[#111111] mb-1">
                     Category
                   </label>
                   <input
+                    id="cd-category"
                     type="text"
                     value={customCategory}
                     onChange={(e) => setCustomCategory(e.target.value)}
-                    placeholder="Local citation"
-                    className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#009691]/20 focus:border-[#009691]"
+                    className={inputClass}
                   />
                 </div>
               </div>
-
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Sync method
+                <label htmlFor="cd-mode" className="block text-[12px] font-medium text-[#111111] mb-1">
+                  How it&apos;s kept up to date
                 </label>
                 <select
+                  id="cd-mode"
                   value={customSyncMode}
-                  onChange={(e) =>
-                    setCustomSyncMode(e.target.value as SyncMode)
-                  }
-                  className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#009691]/20 focus:border-[#009691]"
+                  onChange={(e) => setCustomSyncMode(e.target.value as SyncMode)}
+                  className={`${inputClass} cursor-pointer`}
                 >
-                  <option value="Manual Claim">Manual claim</option>
+                  <option value="Manual Claim">Manually</option>
                   <option value="DataForSEO Audit">DataForSEO audit</option>
                   <option value="Official API">Official API</option>
                   <option value="Google Auto-Sync">Google auto-sync</option>
                 </select>
               </div>
-
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Claim portal URL
+                <label htmlFor="cd-portal" className="block text-[12px] font-medium text-[#111111] mb-1">
+                  Claim page URL
                 </label>
                 <input
+                  id="cd-portal"
                   type="url"
                   value={customPortalUrl}
                   onChange={(e) => setCustomPortalUrl(e.target.value)}
-                  placeholder="https://..."
-                  className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#009691]/20 focus:border-[#009691]"
+                  placeholder="https://"
+                  className={inputClass}
                 />
               </div>
-
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowCustomModal(false)}
-                  className="h-9 px-4 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer transition-colors"
-                >
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowCustomModal(false)} className={btnSecondary}>
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="h-9 px-4 rounded-xl bg-[#009691] hover:bg-[#00827d] text-white text-xs font-semibold cursor-pointer shadow-xs shadow-[#009691]/20 transition-all"
-                >
+                <button type="submit" className={btnPrimary}>
                   Add directory
                 </button>
               </div>

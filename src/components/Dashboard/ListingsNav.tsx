@@ -2,68 +2,56 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useListings, CATALOG_DIRECTORIES } from "@/lib/listingsContext";
+import { useListings } from "@/lib/listingsContext";
 import { useStoreContext } from "@/lib/storeContext";
 
 export const LISTINGS_SUB_LINKS = [
-  { label: "Active listings", href: "/admin/listings" },
-  { label: "Missing & catalog", href: "/admin/listings/catalog" },
-  { label: "API & auto-sync", href: "/admin/listings/api-sync" },
+  { label: "All listings", href: "/admin/listings" },
+  { label: "Claim & add", href: "/admin/listings/catalog" },
+  { label: "API sync", href: "/admin/listings/api-sync" },
 ] as const;
 
+/**
+ * Tabs shared by the three directory-listing screens. Same underline style as
+ * the Reviews tabs; each count says one thing (no "+14" next to "11 unclaimed").
+ */
 export default function ListingsNav() {
   const pathname = usePathname();
   const { directories } = useListings();
   const { selectedStoreId } = useStoreContext();
 
-  const missingForStoreCount = directories.filter(
+  const toClaim = directories.filter(
     (d) => d.stores[selectedStoreId]?.status === "Missing"
-  ).length;
-  const untrackedCatalogCount = CATALOG_DIRECTORIES.filter(
-    (c) => !directories.some((d) => d.id === c.id)
   ).length;
 
   const tabs = [
-    {
-      label: `Active listings (${directories.length})`,
-      href: "/admin/listings",
-      alertCount: 0,
-    },
-    {
-      label: `Missing & catalog (+${untrackedCatalogCount})`,
-      href: "/admin/listings/catalog",
-      alertCount: missingForStoreCount,
-      alertLabel: `${missingForStoreCount} unclaimed`,
-    },
-    {
-      label: "API & auto-sync",
-      href: "/admin/listings/api-sync",
-      alertCount: 0,
-    },
+    { label: "All listings", href: "/admin/listings", count: directories.length },
+    { label: "Claim & add", href: "/admin/listings/catalog", count: toClaim },
+    { label: "API sync", href: "/admin/listings/api-sync", count: 0 },
   ];
 
   return (
     <nav
-      aria-label="Directory listings navigation"
-      className="bg-slate-100/80 p-1.5 rounded-2xl border border-slate-200/60 flex items-center gap-1.5 overflow-x-auto no-scrollbar"
+      aria-label="Directory listings sections"
+      className="flex items-center gap-6 border-b border-[#e5e7eb] overflow-x-auto overflow-y-hidden no-scrollbar"
     >
       {tabs.map((tab) => {
-        const isActive = pathname === tab.href;
+        const active = pathname === tab.href;
         return (
           <Link
             key={tab.href}
             href={tab.href}
-            aria-current={isActive ? "page" : undefined}
-            className={`shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-[13px] font-semibold transition-all whitespace-nowrap ${
-              isActive
-                ? "bg-white text-[#009691] shadow-xs"
-                : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
+            aria-current={active ? "page" : undefined}
+            className={`py-2 text-[13px] border-b-2 -mb-px transition-colors flex items-center gap-1.5 whitespace-nowrap ${
+              active
+                ? "border-[#111111] text-[#111111] font-semibold"
+                : "border-transparent text-[#5f6368] hover:text-[#111111]"
             }`}
           >
             <span>{tab.label}</span>
-            {tab.alertCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold tabular-nums">
-                {tab.alertLabel}
+            {tab.count > 0 && (
+              <span className="text-[11px] px-1.5 rounded-full bg-[#f3f4f6] text-[#5f6368] tabular-nums">
+                {tab.count}
               </span>
             )}
           </Link>
