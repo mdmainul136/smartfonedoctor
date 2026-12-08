@@ -9,10 +9,11 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=3000
-      - DATABASE_URL=${DATABASE_URL:-postgresql://smartfone:ndui8vLNFPy0MylzixT8@smartfone-doctor-smartfone-doctor-ovfvrh:5432/smartfone}
-      - POSTGRES_URL=${POSTGRES_URL:-postgresql://smartfone:ndui8vLNFPy0MylzixT8@smartfone-doctor-smartfone-doctor-ovfvrh:5432/smartfone}
-      - DATABASE_URI=${DATABASE_URI:-postgresql://smartfone:ndui8vLNFPy0MylzixT8@smartfone-doctor-smartfone-doctor-ovfvrh:5432/smartfone}
-      - PAYLOAD_SECRET=${PAYLOAD_SECRET:-smartfonedoctor-philadelphia-payload-secret-key-32chars}
+      # Set these in Dokploy → Environment. Deploy stops with a clear error if one is missing.
+      - DATABASE_URL=${DATABASE_URL:?Set DATABASE_URL in the Dokploy environment}
+      - POSTGRES_URL=${POSTGRES_URL:-${DATABASE_URL}}
+      - DATABASE_URI=${DATABASE_URI:-${DATABASE_URL}}
+      - PAYLOAD_SECRET=${PAYLOAD_SECRET:?Set PAYLOAD_SECRET in the Dokploy environment}
       - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL:-https://smartfonedoctor.com}
     networks:
       - default

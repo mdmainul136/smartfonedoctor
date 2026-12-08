@@ -20,6 +20,10 @@ interface PageProps {
   }>;
 }
 
+// Built without a database (docker build can't reach it), so refresh from the
+// live DB at runtime instead of serving build-time fallback data forever.
+export const revalidate = 3600;
+
 export async function generateStaticParams() {
   const allServices = getAllServicesCMS();
   const staticParams = allServices.map((svc) => ({

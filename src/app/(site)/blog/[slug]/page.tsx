@@ -51,6 +51,10 @@ interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
+// Built without a database (docker build can't reach it), so refresh from the
+// live DB at runtime instead of serving build-time fallback data forever.
+export const revalidate = 3600;
+
 export async function generateStaticParams() {
   const postsRes = await getBlogPostsAction();
   const articles = postsRes?.success && postsRes.articles ? postsRes.articles : INITIAL_BLOG_ARTICLES;

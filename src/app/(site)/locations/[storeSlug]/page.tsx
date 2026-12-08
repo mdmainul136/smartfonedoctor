@@ -32,6 +32,10 @@ interface StoreLocationPageProps {
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://smartfonedoctor.com";
 
+// Built without a database (docker build can't reach it), so refresh from the
+// live DB at runtime instead of serving build-time fallback data forever.
+export const revalidate = 3600;
+
 export function generateStaticParams() {
   return GEO_STORES.map((s) => ({ storeSlug: s.slug }));
 }

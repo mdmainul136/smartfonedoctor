@@ -15,13 +15,16 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# Build-time environment variables for Next.js and Prisma static generation
+# Build-time placeholders only. The database is never reachable during
+# `docker build` (the build container isn't on the compose network), so point
+# Prisma at a closed local port: queries fail instantly and pages fall back.
+# Real credentials come from Dokploy's environment at runtime — never commit them.
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
-ENV DATABASE_URL="postgresql://smartfone:ndui8vLNFPy0MylzixT8@smartfone-doctor-smartfone-doctor-ovfvrh:5432/smartfone"
-ENV POSTGRES_URL="postgresql://smartfone:ndui8vLNFPy0MylzixT8@smartfone-doctor-smartfone-doctor-ovfvrh:5432/smartfone"
-ENV DATABASE_URI="postgresql://smartfone:ndui8vLNFPy0MylzixT8@smartfone-doctor-smartfone-doctor-ovfvrh:5432/smartfone"
-ENV PAYLOAD_SECRET="smartfonedoctor-philadelphia-payload-secret-key-32chars"
+ENV DATABASE_URL="postgresql://build:build@127.0.0.1:1/build"
+ENV POSTGRES_URL="postgresql://build:build@127.0.0.1:1/build"
+ENV DATABASE_URI="postgresql://build:build@127.0.0.1:1/build"
+ENV PAYLOAD_SECRET="build-time-placeholder-not-used-at-runtime"
 
 # Generate Prisma Client
 RUN npx prisma generate
@@ -36,10 +39,8 @@ ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
-ENV DATABASE_URL="postgresql://smartfone:ndui8vLNFPy0MylzixT8@smartfone-doctor-smartfone-doctor-ovfvrh:5432/smartfone"
-ENV POSTGRES_URL="postgresql://smartfone:ndui8vLNFPy0MylzixT8@smartfone-doctor-smartfone-doctor-ovfvrh:5432/smartfone"
-ENV DATABASE_URI="postgresql://smartfone:ndui8vLNFPy0MylzixT8@smartfone-doctor-smartfone-doctor-ovfvrh:5432/smartfone"
-ENV PAYLOAD_SECRET="smartfonedoctor-philadelphia-payload-secret-key-32chars"
+# DATABASE_URL, POSTGRES_URL, DATABASE_URI and PAYLOAD_SECRET are supplied by
+# docker-compose from the Dokploy environment.
 
 RUN apk add --no-cache openssl libc6-compat curl bash
 

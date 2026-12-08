@@ -25,6 +25,10 @@ interface PageProps {
   }>;
 }
 
+// Built without a database (docker build can't reach it), so refresh from the
+// live DB at runtime instead of serving build-time fallback data forever.
+export const revalidate = 3600;
+
 // Pre-render top combinations for speed and instant search indexation
 export async function generateStaticParams() {
   const params: { category: string; serviceId: string; issue: string }[] = [];

@@ -33,9 +33,11 @@ export default buildConfig({
     Media,
   ],
   editor: lexicalEditor(),
+  // Production must provide PAYLOAD_SECRET (Dokploy environment); the fallback
+  // exists only so local development works without extra setup.
   secret:
     process.env.PAYLOAD_SECRET ||
-    'smartfonedoctor-philadelphia-payload-secret-key-32chars',
+    (process.env.NODE_ENV === 'production' ? '' : 'local-dev-only-payload-secret'),
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
