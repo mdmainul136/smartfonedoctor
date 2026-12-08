@@ -10,7 +10,7 @@ import {
   type CouponCode,
 } from "@/lib/qrTracking";
 import { ChannelBrandBadge } from "@/components/Dashboard/QrCodeSvg";
-import { Star, Check, ExternalLink, MapPin, Phone } from "lucide-react";
+import { Star, Check, ChevronRight, MapPin, Phone } from "lucide-react";
 import { getPublicStandeeDataAction } from "@/actions/reviews";
 
 const SLUG_TO_STORE_ID: Record<string, number> = {
@@ -29,11 +29,21 @@ const STORE_BASELINE_RATING: Record<number, { rating: number; reviews: number }>
 };
 
 const STAR_LABELS: Record<number, string> = {
-  5: "Awesome! Choose a platform below to review or follow:",
-  4: "Glad we could help! Share a quick review or follow us:",
-  3: "Tell our store manager how we can make your experience 5 stars:",
-  2: "We're sorry! Let our store manager resolve this immediately:",
-  1: "Tell our store manager what happened so we can make it right:",
+  5: "Thank you! A quick review helps neighbors find us.",
+  4: "Thanks! A quick review helps neighbors find us.",
+  3: "What could we have done better? Your note goes straight to the store manager.",
+  2: "We're sorry. Tell the store manager what happened and we'll make it right.",
+  1: "We're sorry. Tell the store manager what happened and we'll make it right.",
+};
+
+// Customer-facing names: shoppers know "Google", not "Google Business Profile".
+const CHANNEL_NAME: Record<TrackingChannelId, string> = {
+  gmb: "Google",
+  apple: "Apple Maps",
+  yelp: "Yelp",
+  instagram: "Instagram",
+  tiktok: "TikTok",
+  facebook: "Facebook",
 };
 
 function parseQuerySource(
@@ -206,7 +216,18 @@ export default function CustomerQrReviewHubPage() {
     window.open(url, "_blank", "noopener,noreferrer");
   };
 
-  const handleConfirmFollowOrReview = (channelId: TrackingChannelId) => {
+  // Low-rating path: track the click but never attach a reward prompt.
+  const handlePlainReviewClick = (channelId: TrackingChannelId, url: string) => {
+    recordChannelClick(storeId, channelId, false, "Outbound QR Click", {
+      incrementClick: true,
+      deviceOs: scanMetaRef.current.deviceOs,
+      source: scanMetaRef.current.source,
+      linkId: scanMetaRef.current.linkId,
+    });
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
+  const handleConfirmFollowOrReview =(channelId: TrackingChannelId) => {
     const targetChannel = clickedChannel ?? channelId;
     const matched = resolveMatchingCoupon(activeCoupons, targetChannel, storeId);
     setUnlockedPerk({ code: matched.code, discount: matched.discount });
@@ -236,16 +257,12 @@ export default function CustomerQrReviewHubPage() {
 
   const reviewItems: Array<{
     id: TrackingChannelId;
-    title: string;
     sub: string;
-    badge: string;
     url: string;
   }> = [
     {
       id: "gmb",
-      title: activeChannels?.gmb?.label || "Google Business Profile",
-      sub: activeChannels?.gmb?.handleOrTarget || `SmartFoneDoctor · ${store.address}`,
-      badge: "Most Popular",
+      sub: "Write a review on Google Maps",
       url:
         activeChannels?.gmb?.destinationUrl ||
         store.gmbUrl ||
@@ -253,18 +270,14 @@ export default function CustomerQrReviewHubPage() {
     },
     {
       id: "apple",
-      title: activeChannels?.apple?.label || "Apple Maps (Apple Business)",
-      sub: activeChannels?.apple?.handleOrTarget || "1-Tap Thumbs Up on iPhone Place Card",
-      badge: "iOS Fast Tap",
+      sub: "Rate us on your iPhone",
       url:
         activeChannels?.apple?.destinationUrl ||
         `https://maps.apple.com/?q=${encodeURIComponent(`SmartFoneDoctor ${store.address} Philadelphia`)}`,
     },
     {
       id: "yelp",
-      title: activeChannels?.yelp?.label || "Yelp Philadelphia",
-      sub: activeChannels?.yelp?.handleOrTarget || "Share your 30-minute walk-in repair",
-      badge: "Verified Local",
+      sub: "Write a review on Yelp",
       url:
         activeChannels?.yelp?.destinationUrl ||
         "https://www.yelp.com/biz/smart-fone-doctor-philadelphia",
@@ -273,178 +286,167 @@ export default function CustomerQrReviewHubPage() {
 
   const socialItems: Array<{
     id: TrackingChannelId;
-    title: string;
     sub: string;
     reward: string;
     url: string;
   }> = [
     {
       id: "instagram",
-      title: activeChannels?.instagram?.label || "Instagram",
       sub: activeChannels?.instagram?.handleOrTarget || "@smartfonedoctor.philly",
-      reward: `+${resolveMatchingCoupon(activeCoupons, "instagram", storeId).discount}`,
+      reward: resolveMatchingCoupon(activeCoupons, "instagram", storeId).discount,
       url:
         activeChannels?.instagram?.destinationUrl ||
         "https://www.instagram.com/smartfonedoctor.philly",
     },
     {
       id: "tiktok",
-      title: activeChannels?.tiktok?.label || "TikTok",
       sub: activeChannels?.tiktok?.handleOrTarget || "@smartfonedoctor",
-      reward: `+${resolveMatchingCoupon(activeCoupons, "tiktok", storeId).discount}`,
+      reward: resolveMatchingCoupon(activeCoupons, "tiktok", storeId).discount,
       url:
         activeChannels?.tiktok?.destinationUrl ||
         "https://www.tiktok.com/@smartfonedoctor",
     },
     {
       id: "facebook",
-      title: activeChannels?.facebook?.label || "Facebook Page",
       sub: activeChannels?.facebook?.handleOrTarget || "fb.com/smartfonedoctorphilly",
-      reward: `+${resolveMatchingCoupon(activeCoupons, "facebook", storeId).discount}`,
+      reward: resolveMatchingCoupon(activeCoupons, "facebook", storeId).discount,
       url:
         activeChannels?.facebook?.destinationUrl ||
         "https://www.facebook.com/smartfonedoctorphilly",
     },
   ];
 
+  // When every social channel gives the same reward, say it once in the
+  // section heading instead of repeating a chip on each row.
+  const sharedReward =
+    new Set(socialItems.map((s) => s.reward)).size === 1
+      ? socialItems[0].reward
+      : null;
+
+  const rowClass =
+    "w-full min-h-[60px] px-4 py-3 bg-white hover:bg-[#f9fafb] active:bg-[#f3f4f6] flex items-center gap-3 text-left transition-colors cursor-pointer";
+
   return (
-    <div className="min-h-screen bg-[#f9fafb] text-[#111111] flex flex-col items-center justify-center px-4 py-8">
-      {/* Standalone Customer Card for this Specific Branch */}
-      <main className="w-full max-w-[460px] bg-white border border-[#e8e8e8] rounded-[12px] overflow-hidden">
-        {/* Clean Store Identity Header with Live Google Rating */}
-        <div className="p-5 border-b border-[#eaeaea]">
-          <div className="flex items-baseline justify-between gap-2">
-            <h1 className="text-[20px] font-semibold text-[#111111] tracking-[-0.02em]">
-              SmartFoneDoctor
-            </h1>
-            <span className="text-[13px] font-medium text-[#111111] tabular-nums shrink-0">
-              {liveRating.toFixed(1)} <span className="text-amber-500">★</span>{" "}
-              <span className="text-[#5f6368] font-normal">
-                ({liveReviewsCount.toLocaleString()})
+    <div className="min-h-screen bg-[#f6f7f8] text-[#111111] flex flex-col items-center sm:justify-center pb-24 sm:px-4 sm:py-10">
+      <main className="w-full max-w-[440px] bg-white sm:border sm:border-[#e8e8e8] sm:rounded-[14px] overflow-hidden">
+        {/* Store identity */}
+        <header className="px-5 pt-6 pb-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="text-[20px] font-semibold tracking-[-0.02em]">
+                SmartFoneDoctor
+              </h1>
+              <p className="mt-1 flex items-center gap-1 text-[13px] text-[#5f6368]">
+                <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{store.address}, Philadelphia</span>
+              </p>
+            </div>
+            <div className="text-right shrink-0">
+              <span className="inline-flex items-center gap-1 text-[14px] font-semibold tabular-nums">
+                {liveRating.toFixed(1)}
+                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
               </span>
-            </span>
-          </div>
-
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#5f6368]">
-            <span className="inline-flex items-center gap-1 text-[#111111]">
-              <MapPin
-                className="w-3.5 h-3.5 text-[#5f6368]"
-                aria-hidden="true"
-              />
-              {store.address}, Philadelphia
-            </span>
-            <a
-              href={`tel:${store.phone}`}
-              className="inline-flex items-center gap-1 tabular-nums text-[#5f6368] hover:text-[#111111]"
-            >
-              <Phone
-                className="w-3.5 h-3.5 text-[#5f6368]"
-                aria-hidden="true"
-              />
-              {store.phone}
-            </a>
-          </div>
-
-          {/* Clean, Uniform 1–5 Star Selector */}
-          <div className="mt-4 pt-4 border-t border-[#f2f2f2]">
-            <label className="block text-[12px] font-medium text-[#111111] mb-2">
-              {STAR_LABELS[selectedStars]}
-            </label>
-
-            <div
-              role="radiogroup"
-              aria-label="Rate your repair experience from 1 to 5 stars"
-              className="grid grid-cols-5 gap-2"
-            >
-              {[1, 2, 3, 4, 5].map((star) => {
-                const isSelected = star === selectedStars;
-                return (
-                  <button
-                    key={star}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    onClick={() => {
-                      setSelectedStars(star);
-                      setShieldSubmitted(false);
-                    }}
-                    className={`h-[38px] rounded-[6px] border flex items-center justify-center gap-1 text-[13px] font-medium transition-colors cursor-pointer ${
-                      isSelected
-                        ? "border-[#111111] bg-[#111111] text-white"
-                        : "border-[#e5e7eb] bg-white text-[#111111] hover:bg-[#f9fafb] hover:border-[#d1d5db]"
-                    }`}
-                  >
-                    <span className="tabular-nums">{star}</span>
-                    <Star
-                      className={`w-3.5 h-3.5 ${
-                        star <= selectedStars
-                          ? "fill-amber-400 text-amber-400"
-                          : "fill-[#e5e7eb] text-[#e5e7eb]"
-                      }`}
-                      aria-hidden="true"
-                    />
-                  </button>
-                );
-              })}
+              <span className="block text-[11px] text-[#5f6368] tabular-nums">
+                {liveReviewsCount.toLocaleString()} reviews
+              </span>
             </div>
           </div>
-        </div>
+        </header>
 
-        {/* Unlocked Counter Reward Code Banner (Real Admin Promo Code) */}
+        {/* Rating */}
+        <section className="px-5 pb-6 border-b border-[#eeeeee]">
+          <h2 id="rate-heading" className="text-[16px] font-semibold">
+            How was your repair today?
+          </h2>
+          <div
+            role="radiogroup"
+            aria-labelledby="rate-heading"
+            className="mt-3 flex items-center gap-1"
+          >
+            {[1, 2, 3, 4, 5].map((star) => {
+              const filled = star <= selectedStars;
+              return (
+                <button
+                  key={star}
+                  type="button"
+                  role="radio"
+                  aria-checked={star === selectedStars}
+                  aria-label={`${star} star${star > 1 ? "s" : ""}`}
+                  onClick={() => {
+                    setSelectedStars(star);
+                    setShieldSubmitted(false);
+                  }}
+                  className="w-11 h-11 -ml-1 first:ml-0 rounded-full flex items-center justify-center cursor-pointer transition-transform active:scale-90 focus-visible:outline-2 focus-visible:outline-[#111111]"
+                >
+                  <Star
+                    className={`w-8 h-8 transition-colors ${
+                      filled
+                        ? "fill-amber-400 text-amber-400"
+                        : "fill-transparent text-[#d1d5db]"
+                    }`}
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-[13px] text-[#5f6368] leading-snug" aria-live="polite">
+            {STAR_LABELS[selectedStars]}
+          </p>
+        </section>
+
+        {/* Reward unlocked */}
         {unlockedPerk && (
           <div
             role="status"
             aria-live="polite"
-            className="mx-5 mt-4 p-3.5 rounded-[8px] bg-[#dcfae5] text-[#04250e] flex items-center justify-between gap-3"
+            className="mx-5 mt-5 p-4 rounded-[10px] border border-dashed border-[#86efac] bg-[#f0fdf4] text-[#14532d]"
           >
-            <div className="text-[12px]">
-              <span className="font-semibold block">
-                {unlockedPerk.discount} Counter Reward Unlocked
-              </span>
-              <span>
-                Show code{" "}
-                <strong className="font-mono underline">
-                  {unlockedPerk.code}
-                </strong>{" "}
-                at {store.address}.
-              </span>
-            </div>
-            <span className="h-[26px] px-2.5 rounded-[4px] bg-white text-[#04250e] font-mono text-[12px] font-semibold inline-flex items-center shrink-0">
+            <p className="text-[13px] font-semibold flex items-center gap-1.5">
+              <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+              You unlocked {unlockedPerk.discount}
+            </p>
+            <p className="mt-1 text-[12px] text-[#166534]">
+              Show this code at the counter at {store.address}.
+            </p>
+            <p className="mt-3 text-center font-mono text-[20px] font-semibold tracking-[0.08em] bg-white rounded-[6px] py-2">
               {unlockedPerk.code}
-            </span>
+            </p>
           </div>
         )}
 
-        {/* Instant Follow / Review Verification Prompt */}
+        {/* Came back from a channel — confirm to claim */}
         {clickedChannel && !unlockedPerk && (
-          <div className="mx-5 mt-4 p-3.5 rounded-[8px] bg-[#fffbeb] border border-[#fde68a] text-[#92400e] flex items-center justify-between gap-3 text-[12px]">
-            <span>
-              Opened{" "}
-              <strong className="uppercase">{clickedChannel}</strong>. Tap
-              verify to unlock your counter reward:
-            </span>
+          <div className="mx-5 mt-5 p-3.5 rounded-[10px] bg-[#f6f7f8] flex items-center justify-between gap-3">
+            <p className="text-[13px] text-[#111111]">
+              Done on {CHANNEL_NAME[clickedChannel]}?
+              <span className="block text-[12px] text-[#5f6368]">
+                Claim your counter reward.
+              </span>
+            </p>
             <button
               type="button"
               onClick={() => handleConfirmFollowOrReview(clickedChannel)}
-              className="h-[28px] px-3 rounded-[5px] bg-[#111111] text-white text-[12px] font-medium shrink-0 cursor-pointer"
+              className="h-[36px] px-4 rounded-[8px] bg-[#111111] text-white text-[13px] font-medium shrink-0 cursor-pointer"
             >
-              Verify &amp; claim
+              Claim reward
             </button>
           </div>
         )}
 
-        {/* CASE A: 1–3 STARS -> PRIVATE FEEDBACK RECOVERY SHIELD */}
         {selectedStars <= 3 ? (
+          /* 1–3 stars: private note to the store manager */
           <div className="p-5">
             {shieldSubmitted ? (
-              <div className="p-4 rounded-[8px] bg-[#dcfae5] text-[#04250e] text-[13px]">
-                <div className="font-semibold flex items-center gap-1.5">
-                  <Check className="w-4 h-4 shrink-0" />
-                  <span>Sent directly to {store.address} Store Manager</span>
-                </div>
-                <p className="text-[12px] mt-1 leading-relaxed">
-                  Our manager has received your priority message and will call
-                  or text you within 10 minutes to make this right.
+              <div className="p-4 rounded-[10px] bg-[#f0fdf4] text-[#14532d]">
+                <p className="text-[14px] font-semibold flex items-center gap-1.5">
+                  <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  Sent to the store manager
+                </p>
+                <p className="text-[13px] mt-1 leading-relaxed text-[#166534]">
+                  Thanks for telling us. The {store.address} manager will call or
+                  text you shortly to make this right.
                 </p>
               </div>
             ) : (
@@ -452,154 +454,174 @@ export default function CustomerQrReviewHubPage() {
                 onSubmit={handleShieldSubmit}
                 toolname="request_store_manager_callback"
                 tooldescription="Send private repair feedback directly to the SmartFoneDoctor Philadelphia store manager for a priority callback."
-                className="flex flex-col gap-3.5"
+                className="flex flex-col gap-4"
               >
-                <div className="p-3 rounded-[6px] bg-[#fffbeb] border border-[#fde68a] text-[12px] text-[#92400e]">
-                  <strong>Direct Manager Resolution:</strong> Tell us what
-                  happened so we can fix it right away.
+                <div>
+                  <label
+                    htmlFor="shield-note"
+                    className="block text-[13px] font-medium mb-1.5"
+                  >
+                    What happened?
+                  </label>
+                  <textarea
+                    id="shield-note"
+                    name="feedback"
+                    rows={4}
+                    required
+                    value={shieldMessage}
+                    onChange={(e) => setShieldMessage(e.target.value)}
+                    placeholder="e.g. I waited longer than I was quoted…"
+                    toolparamtitle="Feedback Details"
+                    toolparamdescription="Summary of the customer issue or repair experience requiring manager follow-up."
+                    className="w-full px-3 py-2.5 rounded-[8px] border border-[#d1d5db] text-[15px] sm:text-[14px] focus:outline-none focus:border-[#111111] resize-none"
+                  />
                 </div>
 
                 <div>
                   <label
                     htmlFor="shield-phone"
-                    className="block text-[12px] font-medium text-[#111111] mb-1"
+                    className="block text-[13px] font-medium mb-1.5"
                   >
-                    Your phone number for manager callback
+                    Phone number
+                    <span className="font-normal text-[#5f6368]"> · so the manager can call you back</span>
                   </label>
                   <input
                     id="shield-phone"
                     name="phone"
                     type="tel"
+                    autoComplete="tel"
                     required
                     value={shieldPhone}
                     onChange={(e) => setShieldPhone(e.target.value)}
                     placeholder="(215) 555-0199"
                     toolparamtitle="Callback Phone Number"
                     toolparamdescription="Customer phone number where the Philadelphia store manager should call or text back."
-                    className="w-full h-[36px] px-3 rounded-[6px] border border-[#d1d5db] text-[13px] focus:outline-none focus:border-[#111111]"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="shield-note"
-                    className="block text-[12px] font-medium text-[#111111] mb-1"
-                  >
-                    How can we make this right?
-                  </label>
-                  <textarea
-                    id="shield-note"
-                    name="feedback"
-                    rows={3}
-                    required
-                    value={shieldMessage}
-                    onChange={(e) => setShieldMessage(e.target.value)}
-                    placeholder="e.g., Wait time was longer than 30 minutes..."
-                    toolparamtitle="Feedback Details"
-                    toolparamdescription="Summary of the customer issue or repair experience requiring manager follow-up."
-                    className="w-full p-2.5 rounded-[6px] border border-[#d1d5db] text-[13px] focus:outline-none focus:border-[#111111]"
+                    className="w-full h-[44px] px-3 rounded-[8px] border border-[#d1d5db] text-[15px] sm:text-[14px] focus:outline-none focus:border-[#111111]"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  className="h-[38px] w-full rounded-[6px] bg-[#1d1f20] hover:bg-[#111111] text-white text-[13px] font-medium cursor-pointer"
+                  className="h-[46px] w-full rounded-[8px] bg-[#111111] hover:bg-[#222222] text-white text-[14px] font-medium cursor-pointer"
                 >
-                  Send to Store Manager
+                  Send to store manager
                 </button>
               </form>
             )}
-          </div>
-        ) : (
-          /* CASE B: 4–5 STARS -> LIVE CONFIGURED REVIEW DIRECTORIES & SOCIAL FOLLOW FUNNEL */
-          <div className="p-5 flex flex-col gap-5">
-            {/* 1. Review Directories */}
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between text-[12px]">
-                <span className="font-semibold text-[#111111]">
-                  1. Leave a quick review
-                </span>
-                <span className="text-[#5f6368]">Takes 15 seconds</span>
-              </div>
 
-              <div className="divide-y divide-[#f2f2f2] border border-[#e8e8e8] rounded-[8px] overflow-hidden">
+            {/* Public reviews stay available at every rating. Hiding them
+                from unhappy customers ("review gating") breaks Google's
+                review policy. */}
+            <section aria-labelledby="public-review-heading" className="mt-6">
+              <h2
+                id="public-review-heading"
+                className="text-[12px] text-[#5f6368] mb-2"
+              >
+                Prefer to post a public review?
+              </h2>
+              <div className="flex flex-wrap gap-2">
                 {reviewItems.map((item) => (
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => handleDestinationClick(item.id, item.url)}
-                    className="w-full px-3.5 py-3 bg-white hover:bg-[#f9fafb] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+                    onClick={() => handlePlainReviewClick(item.id, item.url)}
+                    className="h-[36px] pl-1.5 pr-3 rounded-full border border-[#e5e7eb] bg-white hover:bg-[#f9fafb] inline-flex items-center gap-2 text-[13px] text-[#111111] cursor-pointer transition-colors"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    <span className="scale-[0.8] origin-center -my-1">
                       <ChannelBrandBadge channelId={item.id} />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[14px] font-medium text-[#111111] truncate">
-                            {item.title}
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded-[4px] bg-[#f3f4f6] text-[#111111] text-[11px] font-medium shrink-0 whitespace-nowrap">
-                            {item.badge}
-                          </span>
-                        </div>
-                        <span className="text-[12px] text-[#5f6368] block truncate">
+                    </span>
+                    {CHANNEL_NAME[item.id]}
+                  </button>
+                ))}
+              </div>
+            </section>
+          </div>
+        ) : (
+          /* 4–5 stars: public review sites, then social follows */
+          <div className="py-5 flex flex-col gap-6">
+            <section aria-labelledby="review-heading">
+              <div className="px-5 mb-2 flex items-baseline justify-between gap-2">
+                <h2 id="review-heading" className="text-[14px] font-semibold">
+                  Leave a review
+                </h2>
+                <span className="text-[12px] text-[#5f6368]">about 15 seconds</span>
+              </div>
+              <ul className="mx-5 border border-[#e8e8e8] rounded-[10px] overflow-hidden divide-y divide-[#f0f0f0]">
+                {reviewItems.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => handleDestinationClick(item.id, item.url)}
+                      className={rowClass}
+                    >
+                      <ChannelBrandBadge channelId={item.id} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[15px] font-medium">
+                          {CHANNEL_NAME[item.id]}
+                        </span>
+                        <span className="block text-[12px] text-[#5f6368] truncate">
                           {item.sub}
                         </span>
-                      </div>
-                    </div>
-                    <ExternalLink
-                      className="w-4 h-4 text-[#5f6368] shrink-0"
-                      aria-hidden="true"
-                    />
-                  </button>
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-[#9ca3af] shrink-0" aria-hidden="true" />
+                    </button>
+                  </li>
                 ))}
-              </div>
-            </div>
+              </ul>
+            </section>
 
-            {/* 2. Social Follow Funnel */}
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between text-[12px]">
-                <span className="font-semibold text-[#111111]">
-                  2. Follow us on social
-                </span>
-                <span className="text-[#15803d] font-medium">
-                  Unlocks counter reward
+            <section aria-labelledby="follow-heading">
+              <div className="px-5 mb-2 flex items-baseline justify-between gap-2">
+                <h2 id="follow-heading" className="text-[14px] font-semibold">
+                  Follow us
+                </h2>
+                <span className="text-[12px] font-medium text-[#15803d]">
+                  {sharedReward
+                    ? `Get ${sharedReward.toLowerCase()} today`
+                    : "Unlock a reward today"}
                 </span>
               </div>
-
-              <div className="divide-y divide-[#f2f2f2] border border-[#e8e8e8] rounded-[8px] overflow-hidden">
+              <ul className="mx-5 border border-[#e8e8e8] rounded-[10px] overflow-hidden divide-y divide-[#f0f0f0]">
                 {socialItems.map((soc) => (
-                  <button
-                    key={soc.id}
-                    type="button"
-                    onClick={() => handleDestinationClick(soc.id, soc.url)}
-                    className="w-full px-3.5 py-3 bg-white hover:bg-[#f9fafb] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
+                  <li key={soc.id}>
+                    <button
+                      type="button"
+                      onClick={() => handleDestinationClick(soc.id, soc.url)}
+                      className={rowClass}
+                    >
                       <ChannelBrandBadge channelId={soc.id} />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[14px] font-medium text-[#111111] truncate">
-                            {soc.title}
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded-[4px] bg-[#dcfae5] text-[#04250e] text-[11px] font-medium shrink-0 whitespace-nowrap">
-                            {soc.reward}
-                          </span>
-                        </div>
-                        <span className="text-[12px] text-[#5f6368] block truncate">
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[15px] font-medium">
+                          {CHANNEL_NAME[soc.id]}
+                        </span>
+                        <span className="block text-[12px] text-[#5f6368] truncate">
                           {soc.sub}
                         </span>
-                      </div>
-                    </div>
-                    <ExternalLink
-                      className="w-4 h-4 text-[#5f6368] shrink-0"
-                      aria-hidden="true"
-                    />
-                  </button>
+                      </span>
+                      {!sharedReward && (
+                        <span className="text-[12px] font-medium text-[#15803d] shrink-0">
+                          {soc.reward}
+                        </span>
+                      )}
+                      <ChevronRight className="w-4 h-4 text-[#9ca3af] shrink-0" aria-hidden="true" />
+                    </button>
+                  </li>
                 ))}
-              </div>
-            </div>
+              </ul>
+            </section>
           </div>
         )}
+
+        <footer className="px-5 py-4 border-t border-[#eeeeee] flex items-center justify-between text-[12px] text-[#5f6368]">
+          <span>Questions about your repair?</span>
+          <a
+            href={`tel:${store.phone}`}
+            className="inline-flex items-center gap-1 font-medium text-[#111111] tabular-nums hover:underline"
+          >
+            <Phone className="w-3.5 h-3.5" aria-hidden="true" />
+            {store.phone}
+          </a>
+        </footer>
       </main>
     </div>
   );
