@@ -86,6 +86,82 @@ function resolveMatchingCoupon(
   };
 }
 
+// ---------------------------------------------------------------------------
+// Visit memory (per phone, per branch). iPhone users leave this page for
+// Instagram/Google and often come back by scanning the QR again, so progress
+// and earned codes live in localStorage instead of React state alone.
+// ---------------------------------------------------------------------------
+type HubProgress = {
+  done: TrackingChannelId[];
+  perks: Partial<Record<TrackingChannelId, { code: string; discount: string }>>;
+  savedAt: number;
+};
+
+const EMPTY_PROGRESS: HubProgress = { done: [], perks: {}, savedAt: 0 };
+const PROGRESS_TTL_MS = 24 * 60 * 60 * 1000; // codes stay visible for a day
+const RESCAN_WINDOW_MS = 30 * 60 * 1000; // repeat scans within 30 min aren't counted
+
+const progressKey = (storeId: number) => `sfd-review-hub:${storeId}`;
+const scanKey = (storeId: number) => `sfd-review-scan:${storeId}`;
+
+function loadProgress(storeId: number): HubProgress {
+  try {
+    const raw = localStorage.getItem(progressKey(storeId));
+    if (!raw) return EMPTY_PROGRESS;
+    const parsed = JSON.parse(raw) as HubProgress;
+    if (!parsed.savedAt || Date.now() - parsed.savedAt > PROGRESS_TTL_MS) {
+      localStorage.removeItem(progressKey(storeId));
+      return EMPTY_PROGRESS;
+    }
+    return {
+      done: Array.isArray(parsed.done) ? parsed.done : [],
+      perks: parsed.perks ?? {},
+      savedAt: parsed.savedAt,
+    };
+  } catch {
+    return EMPTY_PROGRESS;
+  }
+}
+
+function saveProgress(storeId: number, progress: HubProgress) {
+  try {
+    localStorage.setItem(
+      progressKey(storeId),
+      JSON.stringify({ ...progress, savedAt: Date.now() })
+    );
+  } catch {
+    // Private mode / storage full: the page still works, just without memory.
+  }
+}
+
+/** True when this phone already scanned this branch recently. Also stamps the scan. */
+function isRepeatScan(storeId: number): boolean {
+  try {
+    const last = Number(localStorage.getItem(scanKey(storeId)) || 0);
+    const repeat = last > 0 && Date.now() - last < RESCAN_WINDOW_MS;
+    if (!repeat) localStorage.setItem(scanKey(storeId), String(Date.now()));
+    return repeat;
+  } catch {
+    return false;
+  }
+}
+
+function RowEnd({ done, open }: { done: boolean; open?: boolean }) {
+  if (done) {
+    return (
+      <span className="w-6 h-6 rounded-full bg-[#dcfce7] text-[#15803d] flex items-center justify-center shrink-0">
+        <Check className="w-3.5 h-3.5" aria-label="Done" />
+      </span>
+    );
+  }
+  return (
+    <ChevronRight
+      className={`w-4 h-4 text-[#9ca3af] shrink-0 transition-transform ${open ? "rotate-90" : ""}`}
+      aria-hidden="true"
+    />
+  );
+}
+
 export default function CustomerQrReviewHubPage() {
   const params = useParams<{ storeSlug: string }>();
   const rawSlug = params?.storeSlug || "phl-01";
@@ -108,12 +184,10 @@ export default function CustomerQrReviewHubPage() {
     useQrTracking();
 
   const [selectedStars, setSelectedStars] = useState<number>(5);
-  const [clickedChannel, setClickedChannel] =
-    useState<TrackingChannelId | null>(null);
-  const [unlockedPerk, setUnlockedPerk] = useState<{
-    code: string;
-    discount: string;
-  } | null>(null);
+  // Progress survives leaving for Instagram/Google and re-scanning the QR.
+  const [progress, setProgress] = useState<HubProgress>(EMPTY_PROGRESS);
+  const [openSocial, setOpenSocial] = useState<TrackingChannelId | null>(null);
+  const [isIos, setIsIos] = useState(false);
   const [shieldMessage, setShieldMessage] = useState("");
   const [shieldPhone, setShieldPhone] = useState("");
   const [shieldSubmitted, setShieldSubmitted] = useState(false);
@@ -171,8 +245,19 @@ export default function CustomerQrReviewHubPage() {
     const linkId = search?.get("link")?.trim() || undefined;
 
     scanMetaRef.current = { deviceOs, source, linkId };
+    setIsIos(/iphone|ipad|ipod/i.test(navigator.userAgent));
+    setProgress(loadProgress(storeId));
+
+    // Re-scanning is how customers "go back" on iPhone, so a repeat scan
+    // from the same phone within the window isn't counted again.
+    if (isRepeatScan(storeId)) return;
     recordQrScan(storeId, deviceOs, source, linkId);
   }, [storeId, recordQrScan]);
+
+  const updateProgress = (next: HubProgress) => {
+    setProgress(next);
+    saveProgress(storeId, next);
+  };
 
   const activeChannels = liveChannels ?? byStore[storeId]?.channels ?? byStore[1]?.channels;
   const activeCoupons =
@@ -180,58 +265,38 @@ export default function CustomerQrReviewHubPage() {
       ? liveCoupons
       : hookCoupons.filter((c) => c.active && (c.storeId === storeId || c.storeId === "all"));
 
-  // Listen for return-to-tab (visibilitychange) after customer opens IG/TikTok/Google app
-  useEffect(() => {
-    if (!clickedChannel || unlockedPerk) return;
-    const handleVisibility = () => {
-      if (document.visibilityState === "visible" && clickedChannel) {
-        const matched = resolveMatchingCoupon(activeCoupons, clickedChannel, storeId);
-        setUnlockedPerk({ code: matched.code, discount: matched.discount });
-        recordChannelClick(storeId, clickedChannel, true, `Perk: ${matched.code}`, {
-          incrementClick: false,
-          deviceOs: scanMetaRef.current.deviceOs,
-          source: scanMetaRef.current.source,
-          linkId: scanMetaRef.current.linkId,
-          couponId: matched.id,
-        });
-      }
-    };
-    document.addEventListener("visibilitychange", handleVisibility);
-    return () =>
-      document.removeEventListener("visibilitychange", handleVisibility);
-  }, [clickedChannel, unlockedPerk, storeId, activeCoupons, recordChannelClick]);
-
-  const handleDestinationClick = (
-    channelId: TrackingChannelId,
-    url: string
-  ) => {
-    setClickedChannel(channelId);
-    setUnlockedPerk(null);
+  const trackOutbound = (channelId: TrackingChannelId) =>
     recordChannelClick(storeId, channelId, false, "Outbound QR Click", {
       incrementClick: true,
       deviceOs: scanMetaRef.current.deviceOs,
       source: scanMetaRef.current.source,
       linkId: scanMetaRef.current.linkId,
     });
+
+  // Review sites carry no reward (review incentives break Google/Yelp policy):
+  // open the site, track the click, tick the row.
+  const handleReviewClick = (channelId: TrackingChannelId, url: string) => {
+    trackOutbound(channelId);
+    if (!progress.done.includes(channelId)) {
+      updateProgress({ ...progress, done: [...progress.done, channelId] });
+    }
     window.open(url, "_blank", "noopener,noreferrer");
   };
 
-  // Low-rating path: track the click but never attach a reward prompt.
-  const handlePlainReviewClick = (channelId: TrackingChannelId, url: string) => {
-    recordChannelClick(storeId, channelId, false, "Outbound QR Click", {
-      incrementClick: true,
-      deviceOs: scanMetaRef.current.deviceOs,
-      source: scanMetaRef.current.source,
-      linkId: scanMetaRef.current.linkId,
+  // Social follows: reveal the code *before* leaving, so the customer never
+  // has to find their way back. Staff check the follow at the counter.
+  const handleRevealSocial = (channelId: TrackingChannelId) => {
+    setOpenSocial((cur) => (cur === channelId ? null : channelId));
+    if (progress.perks[channelId]) return;
+    const matched = resolveMatchingCoupon(activeCoupons, channelId, storeId);
+    updateProgress({
+      ...progress,
+      perks: {
+        ...progress.perks,
+        [channelId]: { code: matched.code, discount: matched.discount },
+      },
     });
-    window.open(url, "_blank", "noopener,noreferrer");
-  };
-
-  const handleConfirmFollowOrReview =(channelId: TrackingChannelId) => {
-    const targetChannel = clickedChannel ?? channelId;
-    const matched = resolveMatchingCoupon(activeCoupons, targetChannel, storeId);
-    setUnlockedPerk({ code: matched.code, discount: matched.discount });
-    recordChannelClick(storeId, targetChannel, true, `Perk: ${matched.code}`, {
+    recordChannelClick(storeId, channelId, true, `Perk: ${matched.code}`, {
       incrementClick: false,
       deviceOs: scanMetaRef.current.deviceOs,
       source: scanMetaRef.current.source,
@@ -239,6 +304,21 @@ export default function CustomerQrReviewHubPage() {
       couponId: matched.id,
     });
   };
+
+  const handleOpenSocial = (channelId: TrackingChannelId, url: string) => {
+    trackOutbound(channelId);
+    if (!progress.done.includes(channelId)) {
+      updateProgress({ ...progress, done: [...progress.done, channelId] });
+    }
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
+  // Codes for channels the customer actually went to — shown at the top when
+  // they return or re-scan. One card per distinct code (channels can share one).
+  const earnedPerks = progress.done
+    .map((id) => progress.perks[id])
+    .filter((p): p is { code: string; discount: string } => Boolean(p))
+    .filter((p, i, all) => all.findIndex((q) => q.code === p.code) === i);
 
   const handleShieldSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -396,8 +476,8 @@ export default function CustomerQrReviewHubPage() {
           </p>
         </section>
 
-        {/* Reward unlocked */}
-        {unlockedPerk && (
+        {/* Saved codes — still here after coming back or re-scanning */}
+        {earnedPerks.length > 0 && (
           <div
             role="status"
             aria-live="polite"
@@ -405,33 +485,25 @@ export default function CustomerQrReviewHubPage() {
           >
             <p className="text-[13px] font-semibold flex items-center gap-1.5">
               <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
-              You unlocked {unlockedPerk.discount}
+              Your reward{earnedPerks.length > 1 ? "s" : ""}
             </p>
             <p className="mt-1 text-[12px] text-[#166534]">
-              Show this code at the counter at {store.address}.
+              Show at the counter at {store.address} along with your follow.
+              Saved on this phone for 24 hours.
             </p>
-            <p className="mt-3 text-center font-mono text-[20px] font-semibold tracking-[0.08em] bg-white rounded-[6px] py-2">
-              {unlockedPerk.code}
-            </p>
-          </div>
-        )}
-
-        {/* Came back from a channel — confirm to claim */}
-        {clickedChannel && !unlockedPerk && (
-          <div className="mx-5 mt-5 p-3.5 rounded-[10px] bg-[#f6f7f8] flex items-center justify-between gap-3">
-            <p className="text-[13px] text-[#111111]">
-              Done on {CHANNEL_NAME[clickedChannel]}?
-              <span className="block text-[12px] text-[#5f6368]">
-                Claim your counter reward.
-              </span>
-            </p>
-            <button
-              type="button"
-              onClick={() => handleConfirmFollowOrReview(clickedChannel)}
-              className="h-[36px] px-4 rounded-[8px] bg-[#111111] text-white text-[13px] font-medium shrink-0 cursor-pointer"
-            >
-              Claim reward
-            </button>
+            <div className="mt-3 flex flex-col gap-2">
+              {earnedPerks.map((p) => (
+                <div
+                  key={p.code}
+                  className="bg-white rounded-[6px] px-3 py-2 flex items-center justify-between gap-3"
+                >
+                  <span className="font-mono text-[18px] font-semibold tracking-[0.08em]">
+                    {p.code}
+                  </span>
+                  <span className="text-[12px] font-medium">{p.discount}</span>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
@@ -524,7 +596,7 @@ export default function CustomerQrReviewHubPage() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => handlePlainReviewClick(item.id, item.url)}
+                    onClick={() => handleReviewClick(item.id, item.url)}
                     className="h-[36px] pl-1.5 pr-3 rounded-full border border-[#e5e7eb] bg-white hover:bg-[#f9fafb] inline-flex items-center gap-2 text-[13px] text-[#111111] cursor-pointer transition-colors"
                   >
                     <span className="scale-[0.8] origin-center -my-1">
@@ -551,7 +623,7 @@ export default function CustomerQrReviewHubPage() {
                   <li key={item.id}>
                     <button
                       type="button"
-                      onClick={() => handleDestinationClick(item.id, item.url)}
+                      onClick={() => handleReviewClick(item.id, item.url)}
                       className={rowClass}
                     >
                       <ChannelBrandBadge channelId={item.id} />
@@ -560,10 +632,10 @@ export default function CustomerQrReviewHubPage() {
                           {CHANNEL_NAME[item.id]}
                         </span>
                         <span className="block text-[12px] text-[#5f6368] truncate">
-                          {item.sub}
+                          {progress.done.includes(item.id) ? "Opened · thank you!" : item.sub}
                         </span>
                       </span>
-                      <ChevronRight className="w-4 h-4 text-[#9ca3af] shrink-0" aria-hidden="true" />
+                      <RowEnd done={progress.done.includes(item.id)} />
                     </button>
                   </li>
                 ))}
@@ -582,33 +654,83 @@ export default function CustomerQrReviewHubPage() {
                 </span>
               </div>
               <ul className="mx-5 border border-[#e8e8e8] rounded-[10px] overflow-hidden divide-y divide-[#f0f0f0]">
-                {socialItems.map((soc) => (
-                  <li key={soc.id}>
-                    <button
-                      type="button"
-                      onClick={() => handleDestinationClick(soc.id, soc.url)}
-                      className={rowClass}
-                    >
-                      <ChannelBrandBadge channelId={soc.id} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[15px] font-medium">
-                          {CHANNEL_NAME[soc.id]}
+                {socialItems.map((soc) => {
+                  const isOpen = openSocial === soc.id;
+                  const perk = progress.perks[soc.id];
+                  const done = progress.done.includes(soc.id);
+                  return (
+                    <li key={soc.id}>
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        onClick={() => handleRevealSocial(soc.id)}
+                        className={rowClass}
+                      >
+                        <ChannelBrandBadge channelId={soc.id} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[15px] font-medium">
+                            {CHANNEL_NAME[soc.id]}
+                          </span>
+                          <span className="block text-[12px] text-[#5f6368] truncate">
+                            {soc.sub}
+                          </span>
                         </span>
-                        <span className="block text-[12px] text-[#5f6368] truncate">
-                          {soc.sub}
-                        </span>
-                      </span>
-                      {!sharedReward && (
-                        <span className="text-[12px] font-medium text-[#15803d] shrink-0">
-                          {soc.reward}
-                        </span>
+                        {!sharedReward && !done && (
+                          <span className="text-[12px] font-medium text-[#15803d] shrink-0">
+                            {soc.reward}
+                          </span>
+                        )}
+                        <RowEnd done={done} open={isOpen} />
+                      </button>
+
+                      {isOpen && perk && (
+                        <div className="px-4 pb-4 pt-1 bg-[#fafafa] border-t border-[#f0f0f0]">
+                          <ol className="text-[12px] text-[#5f6368] list-decimal pl-4 space-y-0.5 marker:text-[#9ca3af]">
+                            <li>Follow us on {CHANNEL_NAME[soc.id]}.</li>
+                            <li>Show this code and your follow at the counter.</li>
+                          </ol>
+                          <div className="mt-3 bg-white border border-dashed border-[#86efac] rounded-[8px] px-3 py-2.5 flex items-center justify-between gap-3">
+                            <span className="font-mono text-[18px] font-semibold tracking-[0.08em]">
+                              {perk.code}
+                            </span>
+                            <span className="text-[12px] font-medium text-[#15803d]">
+                              {perk.discount}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenSocial(soc.id, soc.url)}
+                            className="mt-3 h-[44px] w-full rounded-[8px] bg-[#111111] hover:bg-[#222222] text-white text-[14px] font-medium cursor-pointer"
+                          >
+                            Open {CHANNEL_NAME[soc.id]}
+                          </button>
+                          {isIos && (
+                            <p className="mt-2 text-center text-[11px] text-[#5f6368]">
+                              Come back anytime with ◀ Safari at the top-left.
+                            </p>
+                          )}
+                        </div>
                       )}
-                      <ChevronRight className="w-4 h-4 text-[#9ca3af] shrink-0" aria-hidden="true" />
-                    </button>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
             </section>
+
+            {/* How to get back here — mostly an iPhone problem */}
+            {progress.done.length > 0 && (
+              <p className="mx-5 -mt-2 text-[12px] text-[#5f6368] leading-relaxed">
+                {isIos ? (
+                  <>
+                    To come back, tap <strong className="font-medium text-[#111111]">◀ Safari</strong>{" "}
+                    in the top-left corner, or just scan the QR again. Your
+                    code is saved.
+                  </>
+                ) : (
+                  <>Come back with your Back button or by scanning the QR again. Your code is saved.</>
+                )}
+              </p>
+            )}
           </div>
         )}
 
