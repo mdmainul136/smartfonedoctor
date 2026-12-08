@@ -200,6 +200,7 @@ export default function ReviewsPage() {
         if (res.success) {
           setReviews(res.reviews);
           setSmsQueue(res.smsQueue);
+          if (res.googleMetrics) setGoogleMetrics(res.googleMetrics);
         } else if (res.error) {
           setNoticeBanner(res.error);
         }
@@ -439,6 +440,24 @@ export default function ReviewsPage() {
 
   const storeAddressFor = (storeId: number) =>
     stores.find((s) => s.id === storeId)?.address ?? selectedStore.address;
+
+  // Public Google rating (same source as the website, QR page and Local SEO),
+  // weighted by review count when showing all stores.
+  const [googleMetrics, setGoogleMetrics] = useState<
+    Record<number, { rating: number; reviewsCount: number }>
+  >({});
+  const googleRating = useMemo(() => {
+    const ids = isAllStores ? [1, 2, 3] : [selectedStoreId];
+    let count = 0;
+    let weighted = 0;
+    for (const id of ids) {
+      const m = googleMetrics[id];
+      if (!m) continue;
+      count += m.reviewsCount;
+      weighted += m.rating * m.reviewsCount;
+    }
+    return count > 0 ? { rating: weighted / count, count } : null;
+  }, [googleMetrics, isAllStores, selectedStoreId]);
 
   const storeReviews = useMemo(
     () =>
@@ -896,16 +915,21 @@ export default function ReviewsPage() {
       {workspaceTab !== "qr-tracking" && (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white border border-[#e8e8e8] rounded-[8px] p-3.5 flex flex-col justify-between">
-          <span className="text-[12px] text-[#5f6368]">Average rating</span>
+          <span className="text-[12px] text-[#5f6368]">Google rating</span>
           <div className="flex items-baseline gap-1.5 mt-2">
             <span className="text-[22px] font-semibold text-[#111111] tabular-nums leading-none">
-              {stats.avg.toFixed(1)}
+              {googleRating ? googleRating.rating.toFixed(1) : "—"}
             </span>
             <span className="text-amber-500 text-[13px]">★</span>
             <span className="text-[12px] text-[#5f6368]">
-              ({stats.total} reviews)
+              {googleRating
+                ? `(${googleRating.count} on Google)`
+                : "(loading)"}
             </span>
           </div>
+          <span className="text-[11px] text-[#5f6368] mt-1">
+            Inbox: {stats.total} reviews · avg {stats.avg.toFixed(1)}
+          </span>
         </div>
 
         <div className="bg-white border border-[#e8e8e8] rounded-[8px] p-3.5 flex flex-col justify-between">

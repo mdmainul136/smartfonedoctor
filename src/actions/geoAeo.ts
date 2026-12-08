@@ -1,5 +1,7 @@
 "use server";
 
+import { resolveAiKeys } from "@/lib/integrationCredentials";
+
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/adminGuard";
@@ -503,12 +505,10 @@ export async function runLiveVisibilityAuditAction(): Promise<LiveVisibilityAudi
     const locSchema = locRes.ok ? extractJsonLdBlocks(locRes.text) : { types: [], sameAsCount: 0, sampleJsonLd: "" };
     const combinedTypes = Array.from(new Set([...homeSchema.types, ...locSchema.types]));
 
-    const geminiConfigured = Boolean(
-      settings?.geminiApiKey?.trim() || process.env.GEMINI_API_KEY?.trim()
-    );
-    const openaiConfigured = Boolean(
-      settings?.openaiApiKey?.trim() || process.env.OPENAI_API_KEY?.trim()
-    );
+    // Same key rules as the content/SEO AI tools (Settings first, then env).
+    const aiKeys = resolveAiKeys(settings);
+    const geminiConfigured = Boolean(aiKeys.gemini);
+    const openaiConfigured = Boolean(aiKeys.openai);
 
     return {
       success: true,
@@ -631,10 +631,7 @@ export async function probeLiveAiVisibilityAction(
       where: { id: "global_config" },
     });
 
-    const geminiKey =
-      settings?.geminiApiKey?.trim() || process.env.GEMINI_API_KEY?.trim();
-    const openaiKey =
-      settings?.openaiApiKey?.trim() || process.env.OPENAI_API_KEY?.trim();
+    const { gemini: geminiKey, openai: openaiKey } = resolveAiKeys(settings);
 
     if (!geminiKey && !openaiKey) {
       return {

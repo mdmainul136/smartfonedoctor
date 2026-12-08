@@ -1,5 +1,7 @@
 "use server";
 
+import { getGooglePlacesKey, hasGoogleBusinessOAuth } from "@/lib/integrationCredentials";
+
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/adminGuard";
@@ -475,12 +477,9 @@ export async function getGmbOverviewAction(storeId?: number): Promise<{
         .catch(() => []),
     ]);
 
-    const rawPlacesKey =
-      gbpConn?.apiKeyEncrypted ||
-      process.env.GOOGLE_MAPS_API_KEY ||
-      process.env.GOOGLE_PLACES_API_KEY;
-    const hasPlacesApiKey = Boolean(rawPlacesKey && !rawPlacesKey.includes("••"));
-    const hasGbpOAuth = Boolean(gbpConn?.apiSecretEncrypted && !gbpConn.apiSecretEncrypted.includes("••"));
+    // Same rules as the API sync screen, so both agree on what's connected.
+    const hasPlacesApiKey = Boolean(getGooglePlacesKey(gbpConn));
+    const hasGbpOAuth = hasGoogleBusinessOAuth(gbpConn);
 
     let totalReviews = 0;
     let totalUnrepliedReviews = 0;
@@ -735,13 +734,10 @@ export async function pullLiveGoogleMetricsAction(storeId?: number): Promise<{
   try {
     await requireAdmin();
     const gbpConn = await prisma.apiConnector.findUnique({ where: { id: "google-gbp" } });
-    const rawKey =
-      gbpConn?.apiKeyEncrypted ||
-      process.env.GOOGLE_MAPS_API_KEY ||
-      process.env.GOOGLE_PLACES_API_KEY;
-    const apiKey = rawKey && !rawKey.includes("••") ? rawKey : undefined;
+    // An OAuth token stored after Google sign-in is not a Places key; don't send it as one.
+    const apiKey = getGooglePlacesKey(gbpConn);
 
-    if (!apiKey && !(gbpConn?.apiSecretEncrypted && !gbpConn.apiSecretEncrypted.includes("••"))) {
+    if (!apiKey && !hasGoogleBusinessOAuth(gbpConn)) {
       return {
         success: false,
         error:

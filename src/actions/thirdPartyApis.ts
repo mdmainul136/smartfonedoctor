@@ -1,5 +1,7 @@
 "use server";
 
+import { cleanSecret, resolveConnectorCredentials } from "@/lib/integrationCredentials";
+
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/adminGuard";
@@ -60,12 +62,6 @@ const STORE_ID_TO_REVIEW_ENUM: Record<number, enum_reviews_store> = {
 
 const VALID_LISTING_STATUSES = new Set<ListingStatus>(["Synced", "Mismatch", "Missing"]);
 
-function cleanSecret(val: string | null | undefined): string | undefined {
-  const s = val?.trim();
-  if (!s || s.includes("••")) return undefined;
-  return s;
-}
-
 function formatSyncTimestamp(): string {
   return new Date().toLocaleString("en-US", {
     month: "short",
@@ -73,81 +69,6 @@ function formatSyncTimestamp(): string {
     hour: "numeric",
     minute: "2-digit",
   });
-}
-
-function resolveConnectorCredentials(c: {
-  id: string;
-  apiKeyEncrypted?: string | null;
-  apiSecretEncrypted?: string | null;
-}): {
-  hasCredentials: boolean;
-  source: "database" | "env" | "none";
-  primaryKey?: string;
-  secondarySecret?: string;
-  googleApiKey?: string;
-} {
-  const dbKey = cleanSecret(c.apiKeyEncrypted);
-  const dbSecret = cleanSecret(c.apiSecretEncrypted);
-
-  if (c.id === "google-gbp") {
-    const envMapsKey = cleanSecret(
-      process.env.GOOGLE_MAPS_API_KEY || process.env.GOOGLE_PLACES_API_KEY
-    );
-    const envAccess = cleanSecret(process.env.GOOGLE_GBP_ACCESS_TOKEN);
-    const envRefresh = cleanSecret(process.env.GOOGLE_GBP_REFRESH_TOKEN);
-    const googleApiKey =
-      (dbKey && !dbKey.startsWith("ya29.") && !dbKey.startsWith("1//") ? dbKey : undefined) ||
-      envMapsKey;
-    const hasOauth =
-      Boolean(dbKey && (dbKey.startsWith("ya29.") || dbKey.startsWith("1//"))) ||
-      Boolean(dbSecret) ||
-      Boolean(envAccess || envRefresh);
-
-    if (dbKey || dbSecret) {
-      return {
-        hasCredentials: true,
-        source: "database",
-        primaryKey: dbKey || envMapsKey,
-        secondarySecret: dbSecret || envRefresh,
-        googleApiKey,
-      };
-    }
-    if (envMapsKey || hasOauth) {
-      return {
-        hasCredentials: true,
-        source: "env",
-        primaryKey: envMapsKey || envAccess || envRefresh,
-        secondarySecret: envRefresh,
-        googleApiKey: envMapsKey,
-      };
-    }
-    return { hasCredentials: false, source: "none" };
-  }
-
-  let envKey: string | undefined;
-  if (c.id === "yelp-fusion") envKey = cleanSecret(process.env.YELP_API_KEY);
-  else if (c.id === "facebook-graph") {
-    envKey = cleanSecret(process.env.META_ACCESS_TOKEN || process.env.FACEBOOK_ACCESS_TOKEN);
-  } else if (c.id === "trustpilot-api") {
-    envKey = cleanSecret(process.env.TRUSTPILOT_API_KEY);
-  } else if (c.id === "dataforseo-scanner") {
-    const login = cleanSecret(process.env.DATAFORSEO_LOGIN);
-    const pass = cleanSecret(process.env.DATAFORSEO_PASSWORD);
-    envKey =
-      login && pass ? `${login}:${pass}` : cleanSecret(process.env.DATAFORSEO_API_KEY);
-  } else if (c.id === "apple-connect") {
-    envKey = cleanSecret(process.env.APPLE_BUSINESS_CONNECT_TOKEN);
-  } else if (c.id === "bing-sync") {
-    envKey = cleanSecret(process.env.BING_PLACES_API_KEY);
-  }
-
-  if (dbKey) {
-    return { hasCredentials: true, source: "database", primaryKey: dbKey, secondarySecret: dbSecret };
-  }
-  if (envKey) {
-    return { hasCredentials: true, source: "env", primaryKey: envKey };
-  }
-  return { hasCredentials: false, source: "none" };
 }
 
 async function mergeExternalReviewsToHub(liveReviews: ExternalLiveReview[]): Promise<number> {

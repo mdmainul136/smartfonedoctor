@@ -1,3 +1,4 @@
+import { resolveAiKeys } from "@/lib/integrationCredentials";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getCurrentAdminAction } from "@/actions/auth";
@@ -307,12 +308,9 @@ export async function POST(req: NextRequest) {
       })
       .catch(() => null);
 
-    const geminiKey =
-      settings?.geminiApiKey?.trim() ||
-      process.env.GEMINI_API_KEY ||
-      process.env.GOOGLE_AI_API_KEY ||
-      "";
-    const openaiKey = settings?.openaiApiKey?.trim() || process.env.OPENAI_API_KEY || "";
+    const aiKeys = resolveAiKeys(settings);
+    const geminiKey = aiKeys.gemini || "";
+    const openaiKey = aiKeys.openai || "";
 
     if (!geminiKey && !openaiKey) {
       return NextResponse.json(

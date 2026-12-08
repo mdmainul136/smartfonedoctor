@@ -1,5 +1,7 @@
 "use server";
 
+import { getGooglePlacesKey, getYelpApiKey } from "@/lib/integrationCredentials";
+
 import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/adminGuard";
@@ -550,7 +552,9 @@ const DEFAULT_LINKS: TrackedLink[] = [
 async function syncGmbReviewCounts(reviews: AdminReview[]): Promise<void> {
   for (const storeId of [1, 2, 3]) {
     const storeCode = STORE_ID_TO_GMB_CODE[storeId];
-    const storeRevs = reviews.filter((r) => r.storeId === storeId);
+    // This feeds the Google Business Profile card, so count Google reviews only
+    // (Yelp/Trustpilot/Facebook replies happen elsewhere).
+    const storeRevs = reviews.filter((r) => r.storeId === storeId && r.platform === "Google");
     const unrepliedReviews = storeRevs.filter((r) => !r.reply).length;
     await prisma.gmbProfile
       .updateMany({
@@ -688,17 +692,26 @@ export async function getReviewsHubAction(): Promise<{
   success: boolean;
   reviews: AdminReview[];
   smsQueue: SmsCandidate[];
+  /** Public Google rating per store: the same numbers the website, QR page and Local SEO show. */
+  googleMetrics?: Record<number, { rating: number; reviewsCount: number }>;
   error?: string;
 }> {
   try {
     await requireAdmin();
-    const [hub, leads] = await Promise.all([
+    const [hub, leads, liveMetrics] = await Promise.all([
       loadOrSeedReviewsHub(),
       prisma.lead.findMany({
         orderBy: { created_at: "desc" },
         take: 30,
       }),
+      getLiveStoreMetricsById(),
     ]);
+    const googleMetrics = Object.fromEntries(
+      Object.entries(liveMetrics).map(([sid, m]) => [
+        Number(sid),
+        { rating: m.rating, reviewsCount: m.reviewsCount },
+      ])
+    );
 
     const platforms: ReviewPlatform[] = ["Google", "Google", "Yelp", "Trustpilot"];
     const smsQueue: SmsCandidate[] = leads.map((lead, idx) => {
@@ -717,7 +730,7 @@ export async function getReviewsHubAction(): Promise<{
       };
     });
 
-    return { success: true, reviews: hub.reviews, smsQueue };
+    return { success: true, reviews: hub.reviews, smsQueue, googleMetrics };
   } catch (err) {
     console.error("[getReviewsHubAction] Error:", err);
     return {
@@ -980,14 +993,9 @@ export async function syncLiveExternalReviewsAction(): Promise<{
       prisma.apiConnector.findUnique({ where: { id: "yelp-fusion" } }),
     ]);
 
-    const rawGoogleKey =
-      googleConn?.apiKeyEncrypted ||
-      process.env.GOOGLE_MAPS_API_KEY ||
-      process.env.GOOGLE_PLACES_API_KEY;
-    const rawYelpKey = yelpConn?.apiKeyEncrypted || process.env.YELP_API_KEY;
-
-    const googleKey = rawGoogleKey && !rawGoogleKey.includes("••") ? rawGoogleKey : undefined;
-    const yelpKey = rawYelpKey && !rawYelpKey.includes("••") ? rawYelpKey : undefined;
+    // Same credential rules as the API sync screen (and never an OAuth token as a Places key).
+    const googleKey = getGooglePlacesKey(googleConn);
+    const yelpKey = getYelpApiKey(yelpConn);
 
     if (!googleKey && !yelpKey) {
       return {
