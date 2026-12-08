@@ -62,9 +62,12 @@ export function StoreProvider({
     }
   }, []);
 
+  // The dashboard layout passes branches it already loaded on the server, which
+  // saves a client round-trip on every full page load. Fetch only without them.
+  const hasInitialStores = Boolean(initialStores && initialStores.length > 0);
   useEffect(() => {
-    reloadStores();
-  }, [reloadStores]);
+    if (!hasInitialStores) reloadStores();
+  }, [reloadStores, hasInitialStores]);
 
   const selectedStore =
     stores.find((s) => s.id === selectedStoreId) ?? stores[0] ?? STORES[0];

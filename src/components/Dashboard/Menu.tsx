@@ -4,12 +4,14 @@ import { useState, useEffect } from "react";
 import { role } from "@/lib/data";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutTemplate, LifeBuoy, CircleDollarSign,
+import {
+  LayoutTemplate,
+  LifeBuoy,
+  CircleDollarSign,
   LayoutDashboard,
   CalendarCheck,
   Wrench,
   MapPin,
-  Globe,
   Sparkles,
   Star,
   FileText,
@@ -19,13 +21,13 @@ import { LayoutTemplate, LifeBuoy, CircleDollarSign,
   Tag,
   Smartphone,
   BookOpen,
-  User,
   Settings,
-  LogOut,
   ChevronDown,
   Columns3,
   LucideIcon,
   FileCode2,
+  Menu as MenuIcon,
+  List,
 } from "lucide-react";
 import { LOCAL_SEO_LINKS } from "./LocalSeoNav";
 import { LISTINGS_SUB_LINKS } from "./ListingsNav";
@@ -38,184 +40,86 @@ type MenuLink = {
   children?: readonly { label: string; href: string }[];
 };
 
+const ALL = ["admin", "teacher"];
+const ADMIN = ["admin"];
+
 const menuItems: { title: string; items: MenuLink[] }[] = [
   {
-    title: "Store Operations",
+    title: "Store",
     items: [
-      {
-        icon: LayoutDashboard,
-        label: "Overview",
-        href: "/admin",
-        visible: ["admin", "teacher"],
-      },
-      {
-        icon: CalendarCheck,
-        label: "Leads & bookings",
-        href: "/admin/leads",
-        visible: ["admin", "teacher"],
-      },
-      {
-        icon: Star,
-        label: "Reviews & reputation",
-        href: "/admin/reviews",
-        visible: ["admin", "teacher"],
-      },
+      { icon: LayoutDashboard, label: "Overview", href: "/admin", visible: ALL },
+      { icon: CalendarCheck, label: "Leads & bookings", href: "/admin/leads", visible: ALL },
+      { icon: Star, label: "Reviews", href: "/admin/reviews", visible: ALL },
     ],
   },
   {
-    title: "Website CMS",
+    title: "Website",
     items: [
-      {
-        icon: FileText,
-        label: "Pages",
-        href: "/admin/pages",
-        visible: ["admin"],
-      },
-      {
-        icon: LayoutTemplate,
-        label: "Theme Builder",
-        href: "/admin/theme-builder",
-        visible: ["admin"],
-      },
-      {
-        icon: ImageIcon,
-        label: "Media Library",
-        href: "/admin/media",
-        visible: ["admin"],
-      },
-      {
-        icon: FolderTree,
-        label: "Categories",
-        href: "/admin/categories",
-        visible: ["admin"],
-      },
-      {
-        icon: Tag,
-        label: "Brands",
-        href: "/admin/brands",
-        visible: ["admin"],
-      },
-      {
-        icon: Wrench,
-        label: "Issue Types",
-        href: "/admin/issue-types",
-        visible: ["admin"],
-      },
-      {
-        icon: Smartphone,
-        label: "Device Models",
-        href: "/admin/device-models",
-        visible: ["admin"],
-      },
-      {
-        icon: CircleDollarSign,
-        label: "Repair Types & Prices",
-        href: "/admin/repair-types",
-        visible: ["admin"],
-      },
-      {
-        icon: LifeBuoy,
-        label: "Common Issues",
-        href: "/admin/common-issues",
-        visible: ["admin"],
-      },
-      {
-        icon: BookOpen,
-        label: "Guides & Blog",
-        href: "/admin/blog",
-        visible: ["admin"],
-      },
-      {
-        icon: Layers,
-        label: "Mega Menu Builder",
-        href: "/admin/mega-menu",
-        visible: ["admin"],
-      },
-      {
-        icon: Globe,
-        label: "Navigation & Menus",
-        href: "/admin/navigation",
-        visible: ["admin"],
-      },
-      {
-        icon: Columns3,
-        label: "Footer & Links",
-        href: "/admin/footer",
-        visible: ["admin"],
-      },
-      {
-        icon: FileCode2,
-        label: "Google Schema & SEO",
-        href: "/admin/seo",
-        visible: ["admin"],
-      },
+      { icon: FileText, label: "Pages", href: "/admin/pages", visible: ADMIN },
+      { icon: BookOpen, label: "Blog & guides", href: "/admin/blog", visible: ADMIN },
+      { icon: ImageIcon, label: "Media", href: "/admin/media", visible: ADMIN },
+      { icon: LayoutTemplate, label: "Theme builder", href: "/admin/theme-builder", visible: ADMIN },
+      { icon: MenuIcon, label: "Navigation", href: "/admin/navigation", visible: ADMIN },
+      { icon: Layers, label: "Mega menu", href: "/admin/mega-menu", visible: ADMIN },
+      { icon: Columns3, label: "Footer", href: "/admin/footer", visible: ADMIN },
     ],
   },
   {
-    title: "Growth & Visibility",
+    title: "Repair catalog",
+    items: [
+      { icon: FolderTree, label: "Categories", href: "/admin/categories", visible: ADMIN },
+      { icon: Tag, label: "Brands", href: "/admin/brands", visible: ADMIN },
+      { icon: Smartphone, label: "Device models", href: "/admin/device-models", visible: ADMIN },
+      { icon: Wrench, label: "Issue types", href: "/admin/issue-types", visible: ADMIN },
+      { icon: CircleDollarSign, label: "Repairs & prices", href: "/admin/repair-types", visible: ADMIN },
+      { icon: LifeBuoy, label: "Common issues", href: "/admin/common-issues", visible: ADMIN },
+    ],
+  },
+  {
+    title: "Growth",
     items: [
       {
         icon: MapPin,
-        label: "GMB & Local SEO",
+        label: "Google Business",
         href: "/admin/local-seo",
-        visible: ["admin", "teacher"],
+        visible: ALL,
         children: LOCAL_SEO_LINKS,
       },
       {
-        icon: Globe,
+        icon: List,
         label: "Directory listings",
         href: "/admin/listings",
-        visible: ["admin", "teacher"],
+        visible: ALL,
         children: LISTINGS_SUB_LINKS,
       },
-      {
-        icon: Sparkles,
-        label: "Search & AI visibility",
-        href: "/admin/listings/ai-visibility",
-        visible: ["admin", "teacher"],
-      },
-    ],
-  },
-  {
-    title: "Workspace",
-    items: [
-      {
-        icon: User,
-        label: "Profile",
-        href: "/profile",
-        visible: ["admin", "teacher"],
-      },
-      {
-        icon: Settings,
-        label: "Settings",
-        href: "/settings",
-        visible: ["admin", "teacher"],
-      },
-      {
-        icon: LogOut,
-        label: "Sign out",
-        href: "/logout",
-        visible: ["admin", "teacher"],
-      },
+      { icon: Sparkles, label: "AI search visibility", href: "/admin/listings/ai-visibility", visible: ALL },
+      { icon: FileCode2, label: "SEO & schema", href: "/admin/seo", visible: ADMIN },
     ],
   },
 ];
+
+// Prefetching a link sends a GET to its route. /logout signs the admin out on
+// GET, so it must never be prefetched; every other menu page should be, so
+// clicks feel instant even when the admin is far from the server.
+const NO_PREFETCH = new Set(["/logout"]);
+const canPrefetch = (href: string) => !NO_PREFETCH.has(href);
 
 const Menu = () => {
   const pathname = usePathname();
   const inListings = LISTINGS_SUB_LINKS.some((l) => pathname === l.href);
   const inLocalSeo = LOCAL_SEO_LINKS.some((l) => pathname === l.href);
 
+  // A group starts open only when you're on one of its pages.
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
-    "GMB & Local SEO": inLocalSeo,
-    "Directory listings": inListings || true,
+    "Google Business": inLocalSeo,
+    "Directory listings": inListings,
   });
 
   useEffect(() => {
     if (inListings) {
       setOpenGroups((prev) => ({ ...prev, "Directory listings": true }));
     } else if (inLocalSeo) {
-      setOpenGroups((prev) => ({ ...prev, "GMB & Local SEO": true }));
+      setOpenGroups((prev) => ({ ...prev, "Google Business": true }));
     }
   }, [inListings, inLocalSeo]);
 
@@ -224,10 +128,10 @@ const Menu = () => {
   };
 
   return (
-    <nav aria-label="Main navigation" className="mt-4 flex flex-col gap-5">
+    <nav aria-label="Main navigation" className="mt-4 flex flex-col gap-4">
       {menuItems.map((section) => (
         <div className="flex flex-col gap-0.5" key={section.title}>
-          <span className="hidden lg:block px-2 pb-1.5 text-[12px] font-normal text-[#6b6b6b]">
+          <span className="hidden lg:block px-2 pb-1 text-[11px] font-medium text-[#8a8a8a]">
             {section.title}
           </span>
 
@@ -240,8 +144,8 @@ const Menu = () => {
               if (!item.children) {
                 return (
                   <Link
-                    prefetch={false}
                     href={item.href}
+                    prefetch={canPrefetch(item.href) ? undefined : false}
                     key={item.label}
                     title={item.label}
                     aria-current={isActive ? "page" : undefined}
@@ -270,8 +174,8 @@ const Menu = () => {
                 <div key={item.label} className="flex flex-col">
                   {/* Collapsed rail link for <lg */}
                   <Link
-                    prefetch={false}
                     href={item.href}
+                    prefetch={canPrefetch(item.href) ? undefined : false}
                     title={item.label}
                     aria-label={item.label}
                     className={`lg:hidden h-[34px] flex items-center justify-center px-2 rounded-[6px] transition-colors ${
@@ -317,8 +221,8 @@ const Menu = () => {
                         return (
                           <li key={child.href}>
                             <Link
-                              prefetch={false}
                               href={child.href}
+                              prefetch={canPrefetch(child.href) ? undefined : false}
                               aria-current={childActive ? "page" : undefined}
                               className={`h-[30px] flex items-center px-2 rounded-[5px] text-[13px] transition-colors ${
                                 childActive
@@ -341,5 +245,26 @@ const Menu = () => {
     </nav>
   );
 };
+
+/** Pinned to the bottom of the sidebar. Profile and sign out live in the top bar's account menu. */
+export function MenuFooter() {
+  const pathname = usePathname();
+  const isActive = pathname === "/settings";
+  return (
+    <Link
+      href="/settings"
+      title="Settings"
+      aria-current={isActive ? "page" : undefined}
+      className={`h-[34px] flex items-center justify-center lg:justify-start gap-2.5 px-2 rounded-[6px] text-[13px] transition-colors ${
+        isActive
+          ? "bg-[#eeeeee] text-[#111111] font-medium"
+          : "text-[#5f6368] hover:bg-[#eeeeee]/60 hover:text-[#111111]"
+      }`}
+    >
+      <Settings className="w-4 h-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+      <span className="hidden lg:block">Settings</span>
+    </Link>
+  );
+}
 
 export default Menu;
