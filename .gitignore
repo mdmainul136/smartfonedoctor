@@ -41,3 +41,7 @@ next-env.d.ts
 
 # installer lock
 .installed
+
+# internal planning docs (kept locally, not in the repo)
+/docs/
+/*.pdf
