@@ -54,6 +54,15 @@ type ReplyTone = "seo-entity" | "manager-recovery" | "warranty-check";
 
 type Review = AdminReview;
 
+const CHANNEL_NAME: Record<TrackingChannelId, string> = {
+  gmb: "Google",
+  apple: "Apple Maps",
+  yelp: "Yelp",
+  instagram: "Instagram",
+  tiktok: "TikTok",
+  facebook: "Facebook",
+};
+
 const REPLYABLE_VIA_API: Record<Platform, boolean> = {
   Google: true,
   Facebook: true,
@@ -657,7 +666,7 @@ export default function ReviewsPage() {
               className="h-[30px] px-3 rounded-[6px] border border-[#d1d5db] bg-white hover:bg-[#f9f9f9] text-[12px] font-medium text-[#111111] inline-flex items-center gap-1.5 transition-colors"
             >
               <ExternalLink className="w-3.5 h-3.5 text-[#5f6368]" aria-hidden="true" />
-              <span>Customer Standee</span>
+              <span>Preview standee</span>
             </Link>
 
             <button
@@ -670,7 +679,7 @@ export default function ReviewsPage() {
                 className={`w-3.5 h-3.5 text-[#5f6368] ${syncingApis ? "animate-spin" : ""}`}
                 aria-hidden="true"
               />
-              <span>{syncingApis ? "Syncing…" : "Sync Google & Yelp API"}</span>
+              <span>{syncingApis ? "Syncing…" : "Sync reviews"}</span>
             </button>
 
             <button
@@ -679,21 +688,10 @@ export default function ReviewsPage() {
                 setNewStoreId(isAllStores ? 1 : selectedStoreId);
                 setShowAddReviewModal(true);
               }}
-              className="h-[30px] px-3 rounded-[6px] border border-[#d1d5db] bg-white hover:bg-[#f9f9f9] text-[12px] font-medium text-[#111111] inline-flex items-center gap-1 cursor-pointer transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5 text-[#5f6368]" aria-hidden="true" />
-              <span>Add review</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setWorkspaceTab("qr-tracking");
-                setShowCouponForm(true);
-              }}
               className="h-[30px] px-3 rounded-[6px] bg-[#111111] hover:bg-[#222222] text-white text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
             >
-              <span>+ Create code</span>
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Add review</span>
             </button>
           </div>
         </div>
@@ -765,7 +763,8 @@ export default function ReviewsPage() {
         </div>
       )}
 
-      {/* 2. SIMPLE, CLEAN KPI STRIP (No fake progress bars, no neon pills) */}
+      {/* Review KPIs — the QR tab has its own funnel metrics instead */}
+      {workspaceTab !== "qr-tracking" && (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white border border-[#e8e8e8] rounded-[8px] p-3.5 flex flex-col justify-between">
           <span className="text-[12px] text-[#5f6368]">Average rating</span>
@@ -820,6 +819,7 @@ export default function ReviewsPage() {
           </div>
         </div>
       </div>
+      )}
 
       {/* ===================================================================
           TAB 1: REVIEW INBOX & AI SEO RESPONDER
@@ -1341,32 +1341,32 @@ export default function ReviewsPage() {
       )}
 
       {/* ===================================================================
-          TAB 3: QR & PROMOS — Clean, human-designed SaaS management
+          TAB 3: QR LINKS, PROMO CODES & CHANNEL ATTRIBUTION
       =================================================================== */}
       {workspaceTab === "qr-tracking" && (
         <div className="flex flex-col gap-5">
-          {/* 1. Summary Strip (4 KPI Cards) */}
+          {/* Funnel summary: scans → directory/social clicks → codes redeemed */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {[
               {
-                label: "In-Store Scans",
+                label: "QR scans",
                 value: qrSummary.totalScans,
-                sub: `${qrSummary.counterQrScans} Counter Standee · ${qrSummary.smsLinkClicks} SMS`,
+                sub: `${qrSummary.counterQrScans} counter · ${qrSummary.smsLinkClicks} SMS`,
               },
               {
-                label: "Directory Clicks",
+                label: "Review site clicks",
                 value: qrSummary.directoryClicks,
-                sub: `${qrSummary.directoryVerified} reviews verified`,
+                sub: `${qrSummary.directoryVerified} left a review`,
               },
               {
-                label: "Social Follows",
+                label: "Social follows",
                 value: qrSummary.socialVerified,
-                sub: `From ${qrSummary.socialClicks} social visits`,
+                sub: `from ${qrSummary.socialClicks} profile visits`,
               },
               {
-                label: "Active Promo Codes",
+                label: "Active promo codes",
                 value: coupons.filter((c) => c.active).length,
-                sub: `${coupons.reduce((acc, c) => acc + c.uses, 0)} total redemptions`,
+                sub: `${coupons.reduce((acc, c) => acc + c.uses, 0)} redeemed all-time`,
               },
             ].map((card) => (
               <div
@@ -1384,9 +1384,7 @@ export default function ReviewsPage() {
             ))}
           </div>
 
-          {/* 2. Two-Column Workspace: Tracked Links (Left) & Coupon Management (Right) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {/* LEFT 6 COLS: Tracked Links & Standees */}
             <section
               aria-label="Tracked links and standees"
               className="lg:col-span-6 bg-white border border-[#e8e8e8] rounded-[8px] overflow-hidden flex flex-col"
@@ -1394,19 +1392,22 @@ export default function ReviewsPage() {
               <div className="px-4 py-3 border-b border-[#e5e7eb] flex items-center justify-between gap-2">
                 <div>
                   <h2 className="text-[14px] font-semibold text-[#111111]">
-                    Tracked QR Links &amp; Standees
+                    Tracked links
                   </h2>
                   <p className="text-[12px] text-[#5f6368]">
-                    In-store acrylic stands, receipt QR, and short links
+                    Counter stands, receipts, SMS and bio links
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowLinkForm((prev) => !prev)}
-                  className="h-[28px] px-2.5 rounded-[5px] bg-[#111111] hover:bg-[#222222] text-white text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
-                >
-                  <span>{showLinkForm ? "Cancel" : "+ Add Link"}</span>
-                </button>
+                {!showLinkForm && (
+                  <button
+                    type="button"
+                    onClick={() => setShowLinkForm(true)}
+                    className="h-[28px] px-2.5 rounded-[5px] border border-[#d1d5db] bg-white hover:bg-[#f3f4f6] text-[#111111] text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-[#5f6368]" aria-hidden="true" />
+                    <span>New link</span>
+                  </button>
+                )}
               </div>
 
               {/* Inline Link Creation Form */}
@@ -1415,7 +1416,7 @@ export default function ReviewsPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div>
                       <label className="block text-[11px] font-medium text-[#5f6368] mb-1">
-                        Link Label
+                        Label
                       </label>
                       <input
                         type="text"
@@ -1469,14 +1470,14 @@ export default function ReviewsPage() {
                       onClick={handleAddLink}
                       className="h-[28px] px-3 rounded-[5px] bg-[#111111] text-white text-[12px] font-medium hover:bg-[#222222] cursor-pointer"
                     >
-                      Save Tracked Link
+                      Save link
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* Active Standee Quick Card */}
-              <div className="p-4 bg-[#fafafa] border-b border-[#e5e7eb] flex items-center justify-between gap-4">
+              {/* Branch's primary standee QR */}
+              <div className="p-4 border-b border-[#e5e7eb] flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="p-1.5 bg-white border border-[#e5e7eb] rounded-[6px] shrink-0">
                     <RealQrCodeSvg
@@ -1486,13 +1487,10 @@ export default function ReviewsPage() {
                   </div>
                   <div className="min-w-0">
                     <span className="text-[13px] font-semibold text-[#111111] block truncate">
-                      {selectedStore.address}
+                      Counter standee · {selectedStore.address}
                     </span>
-                    <span className="text-[11px] font-mono text-[#5f6368] block truncate">
+                    <span className="text-[11px] font-mono text-[#5f6368] block truncate mt-0.5">
                       smartfonedoctor.com/review/phl-0{selectedStore.id}
-                    </span>
-                    <span className="text-[11px] text-[#15803d] font-medium mt-0.5 inline-block">
-                      ● Active In-Store Standee
                     </span>
                   </div>
                 </div>
@@ -1510,15 +1508,8 @@ export default function ReviewsPage() {
                     className="h-[28px] px-2.5 rounded-[5px] border border-[#d1d5db] bg-white hover:bg-[#f3f4f6] text-[12px] text-[#111111] inline-flex items-center gap-1 cursor-pointer transition-colors"
                   >
                     <Copy className="w-3 h-3 text-[#5f6368]" />
-                    <span>Copy</span>
+                    <span>Copy link</span>
                   </button>
-                  <Link
-                    href={`/review/phl-0${selectedStore.id}`}
-                    target="_blank"
-                    className="h-[28px] px-2.5 rounded-[5px] bg-[#111111] hover:bg-[#222222] text-white text-[12px] inline-flex items-center gap-1 transition-colors"
-                  >
-                    <span>View Standee</span>
-                  </Link>
                 </div>
               </div>
 
@@ -1643,21 +1634,16 @@ export default function ReviewsPage() {
                           {trackedPath}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0 text-right">
-                        <div className="text-[12px] mr-1">
-                          <span className="font-semibold text-[#111111] tabular-nums">
-                            {link.scans}
-                          </span>{" "}
-                          <span className="text-[#5f6368]">scans</span>
-                          <span className="text-[#d1d5db] mx-1">·</span>
-                          <span className="font-semibold text-[#15803d] tabular-nums">
-                            {link.verified}
-                          </span>{" "}
-                          <span className="text-[#5f6368]">verified</span>
+                      <div className="flex items-center gap-1 shrink-0 text-right">
+                        <div className="mr-2 tabular-nums">
+                          <span className="text-[12px] text-[#111111] block">
+                            <span className="font-semibold">{link.scans}</span>{" "}
+                            <span className="text-[#5f6368]">scans</span>
+                          </span>
+                          <span className="text-[11px] text-[#5f6368] block">
+                            {link.verified} converted · {convRate}%
+                          </span>
                         </div>
-                        <span className="w-10 text-[11px] font-medium text-[#5f6368] tabular-nums bg-[#f9fafb] border border-[#e5e7eb] px-1 py-0.5 rounded text-center">
-                          {convRate}%
-                        </span>
                         <button
                           type="button"
                           title="Copy tracked URL"
@@ -1666,7 +1652,7 @@ export default function ReviewsPage() {
                             navigator.clipboard?.writeText(fullUrl);
                             setNoticeBanner(`Copied tracked link: ${fullUrl}`);
                           }}
-                          className="h-[26px] w-[26px] rounded-[4px] border border-[#e5e7eb] bg-white hover:bg-[#f3f4f6] text-[#5f6368] hover:text-[#111111] inline-flex items-center justify-center cursor-pointer transition-colors"
+                          className="h-[26px] w-[26px] rounded-[4px] text-[#5f6368] hover:bg-[#f3f4f6] hover:text-[#111111] inline-flex items-center justify-center cursor-pointer transition-colors"
                         >
                           <Copy className="w-3 h-3" />
                         </button>
@@ -1674,7 +1660,7 @@ export default function ReviewsPage() {
                           type="button"
                           title="Edit link"
                           onClick={() => openEditLink(link)}
-                          className="h-[26px] w-[26px] rounded-[4px] border border-[#e5e7eb] bg-white hover:bg-[#f3f4f6] text-[#5f6368] hover:text-[#111111] inline-flex items-center justify-center cursor-pointer transition-colors"
+                          className="h-[26px] w-[26px] rounded-[4px] text-[#5f6368] hover:bg-[#f3f4f6] hover:text-[#111111] inline-flex items-center justify-center cursor-pointer transition-colors"
                         >
                           <Pencil className="w-3 h-3" />
                         </button>
@@ -1685,7 +1671,7 @@ export default function ReviewsPage() {
                             deleteLink(link.id);
                             setNoticeBanner(`Deleted tracked link "${link.label}".`);
                           }}
-                          className="h-[26px] w-[26px] rounded-[4px] border border-[#e5e7eb] bg-white hover:bg-[#ffedea] hover:border-[#fca5a5] text-[#5f6368] hover:text-[#831c1e] inline-flex items-center justify-center cursor-pointer transition-colors"
+                          className="h-[26px] w-[26px] rounded-[4px] text-[#5f6368] hover:bg-[#ffedea] hover:text-[#831c1e] inline-flex items-center justify-center cursor-pointer transition-colors"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
@@ -1696,7 +1682,6 @@ export default function ReviewsPage() {
               </div>
             </section>
 
-            {/* RIGHT 6 COLS: Coupon & Discount Management */}
             <section
               aria-label="Coupon and discount code management"
               className="lg:col-span-6 bg-white border border-[#e8e8e8] rounded-[8px] overflow-hidden flex flex-col"
@@ -1704,19 +1689,22 @@ export default function ReviewsPage() {
               <div className="px-4 py-3 border-b border-[#e5e7eb] flex items-center justify-between gap-2">
                 <div>
                   <h2 className="text-[14px] font-semibold text-[#111111]">
-                    Coupon &amp; Promo Code Management
+                    Promo codes
                   </h2>
                   <p className="text-[12px] text-[#5f6368]">
-                    Reward codes given in store after a follow or review
+                    Rewards given in store after a follow or review
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowCouponForm((prev) => !prev)}
-                  className="h-[28px] px-2.5 rounded-[5px] bg-[#111111] hover:bg-[#222222] text-white text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
-                >
-                  <span>{showCouponForm ? "Cancel" : "+ New Code"}</span>
-                </button>
+                {!showCouponForm && (
+                  <button
+                    type="button"
+                    onClick={() => setShowCouponForm(true)}
+                    className="h-[28px] px-2.5 rounded-[5px] border border-[#d1d5db] bg-white hover:bg-[#f3f4f6] text-[#111111] text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-[#5f6368]" aria-hidden="true" />
+                    <span>New code</span>
+                  </button>
+                )}
               </div>
 
               {/* Inline Coupon Creation Form */}
@@ -1798,7 +1786,7 @@ export default function ReviewsPage() {
                       onClick={handleAddCoupon}
                       className="h-[28px] px-3 rounded-[5px] bg-[#111111] text-white text-[12px] font-medium hover:bg-[#222222]"
                     >
-                      Create Code
+                      Create code
                     </button>
                   </div>
                 </div>
@@ -1910,63 +1898,68 @@ export default function ReviewsPage() {
                           <span className="font-mono font-semibold text-[13px] text-[#111111] tracking-tight">
                             {item.code}
                           </span>
-                          <span className="px-1.5 py-0.2 rounded-[4px] bg-[#dcfae5] text-[#04250e] text-[11px] font-medium">
+                          <span className="text-[12px] text-[#111111]">
                             {item.discount}
                           </span>
-                          {isExpired && (
-                            <span className="px-1.5 py-0.2 rounded-[4px] bg-[#ffedea] text-[#831c1e] text-[10px] font-medium">
-                              Expired
-                            </span>
-                          )}
                         </div>
                         <span className="text-[11px] text-[#5f6368] mt-0.5 block truncate">
-                          Linked to{" "}
-                          <strong className="font-medium text-[#111111] capitalize">
-                            {item.channelId === "all"
-                              ? "All Platforms"
-                              : item.channelId}
-                          </strong>{" "}
-                          ·{" "}
-                          {item.storeId === "all"
-                            ? "All Philadelphia branches"
-                            : storeAddressFor(item.storeId as number)}
+                          {item.channelId === "all"
+                            ? "Any channel"
+                            : CHANNEL_NAME[item.channelId]}
+                          {isAllStores &&
+                            ` · ${
+                              item.storeId === "all"
+                                ? "All branches"
+                                : storeAddressFor(item.storeId as number)
+                            }`}
+                          {" · "}
+                          {item.expiresAt
+                            ? `${isExpired ? "Expired" : "Expires"} ${item.expiresAt}`
+                            : "No expiry"}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
-                        <div className="text-right mr-1">
-                          <span className="text-[12px] font-semibold text-[#111111] tabular-nums block">
-                            {item.uses} used
-                          </span>
-                          <span className="text-[11px] text-[#5f6368]">
-                            {item.expiresAt ? `Exp: ${item.expiresAt}` : "No expiry"}
-                          </span>
-                        </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span className="text-[12px] text-[#111111] tabular-nums mr-2">
+                          <span className="font-semibold">{item.uses}</span>{" "}
+                          <span className="text-[#5f6368]">used</span>
+                        </span>
 
-                        <button
-                          type="button"
-                          onClick={() => {
-                            updateCoupon(item.id, { active: !item.active });
-                            setNoticeBanner(
-                              item.active
-                                ? `Disabled promo code ${item.code}.`
-                                : `Activated promo code ${item.code}.`
-                            );
-                          }}
-                          className={`h-[26px] px-2 rounded-[4px] border text-[11px] font-medium transition-colors cursor-pointer ${
-                            item.active && !isExpired
-                              ? "border-[#e5e7eb] hover:border-[#fca5a5] hover:bg-[#fff5f5] text-[#15803d] hover:text-[#991b1b]"
-                              : "border-[#e5e7eb] bg-[#f3f4f6] text-[#5f6368] hover:text-[#111111]"
-                          }`}
-                        >
-                          {item.active ? "Active ✓" : "Disabled"}
-                        </button>
+                        {isExpired ? (
+                          <span className="w-[62px] text-center text-[11px] font-medium text-[#831c1e]">
+                            Expired
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            title={item.active ? "Pause this code" : "Resume this code"}
+                            onClick={() => {
+                              updateCoupon(item.id, { active: !item.active });
+                              setNoticeBanner(
+                                item.active
+                                  ? `Paused promo code ${item.code}.`
+                                  : `Resumed promo code ${item.code}.`
+                              );
+                            }}
+                            className="w-[62px] h-[26px] rounded-[4px] text-[11px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[#f3f4f6] cursor-pointer transition-colors"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                item.active ? "bg-[#15803d]" : "bg-[#9ca3af]"
+                              }`}
+                            />
+                            <span className={item.active ? "text-[#15803d]" : "text-[#5f6368]"}>
+                              {item.active ? "Active" : "Paused"}
+                            </span>
+                          </button>
+                        )}
 
                         <button
                           type="button"
                           title="Edit promo code"
                           onClick={() => openEditCoupon(item)}
-                          className="h-[26px] w-[26px] rounded-[4px] border border-[#e5e7eb] bg-white hover:bg-[#f3f4f6] text-[#5f6368] hover:text-[#111111] inline-flex items-center justify-center cursor-pointer transition-colors"
+                          className="h-[26px] w-[26px] rounded-[4px] text-[#5f6368] hover:bg-[#f3f4f6] hover:text-[#111111] inline-flex items-center justify-center cursor-pointer transition-colors"
                         >
                           <Pencil className="w-3 h-3" />
                         </button>
@@ -1978,7 +1971,7 @@ export default function ReviewsPage() {
                             deleteCoupon(item.id);
                             setNoticeBanner(`Deleted promo code ${item.code}.`);
                           }}
-                          className="h-[26px] w-[26px] rounded-[4px] border border-[#e5e7eb] bg-white hover:bg-[#ffedea] hover:border-[#fca5a5] text-[#5f6368] hover:text-[#831c1e] inline-flex items-center justify-center cursor-pointer transition-colors"
+                          className="h-[26px] w-[26px] rounded-[4px] text-[#5f6368] hover:bg-[#ffedea] hover:text-[#831c1e] inline-flex items-center justify-center cursor-pointer transition-colors"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
@@ -1990,107 +1983,112 @@ export default function ReviewsPage() {
             </section>
           </div>
 
-          {/* 3. Channel Attribution Matrix (Google, Apple, Yelp, IG, TikTok, FB) */}
+          {/* Where the standee sends customers, and how each destination converts */}
           <section
-            aria-label="Channel attribution matrix"
+            aria-label="Channel destinations and conversion"
             className="bg-white border border-[#e8e8e8] rounded-[8px] overflow-hidden"
           >
-            <div className="px-4 py-3 border-b border-[#e5e7eb] flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-[14px] font-semibold text-[#111111]">
-                  Channel Attribution &amp; Destination Links
-                </h2>
-                <p className="text-[12px] text-[#5f6368]">
-                  Edit each review directory or social URL — updates the customer QR standee live ({storeShortName})
-                </p>
-              </div>
-              <span className="text-[12px] text-[#5f6368] tabular-nums">
-                {qrSummary.directoryClicks + qrSummary.socialClicks} total clicks
-              </span>
+            <div className="px-4 py-3 border-b border-[#e5e7eb]">
+              <h2 className="text-[14px] font-semibold text-[#111111]">
+                Standee destinations
+              </h2>
+              <p className="text-[12px] text-[#5f6368]">
+                Where customers land after scanning. URL changes go live on the
+                standee right away.
+              </p>
             </div>
 
-            <div className="divide-y divide-[#f2f2f2]">
-              {[...qrSummary.directoryChannels, ...qrSummary.socialChannels].map(
+            {/* Column headings */}
+            <div className="hidden sm:grid grid-cols-[minmax(0,1fr)_72px_88px_140px_32px] gap-4 px-4 py-2 bg-[#fafafa] border-b border-[#f2f2f2] text-[11px] font-medium text-[#5f6368]">
+              <span>Channel</span>
+              <span className="text-right">Clicks</span>
+              <span className="text-right">Converted</span>
+              <span>Rate</span>
+              <span className="sr-only">Edit</span>
+            </div>
+
+            {[
+              { title: "Review sites", verb: "reviewed", rows: qrSummary.directoryChannels },
+              { title: "Social profiles", verb: "followed", rows: qrSummary.socialChannels },
+            ].map((group) => (
+              <div key={group.title}>
+                <div className="px-4 pt-3 pb-1 text-[11px] font-medium text-[#5f6368]">
+                  {group.title}
+                </div>
+                <div className="divide-y divide-[#f2f2f2]">
+              {group.rows.map(
                 (ch) => {
-                  const isSocial = ch.category === "Social Follow";
                   const isEditing = editingChannelId === ch.id;
 
                   return (
-                    <div key={ch.id} className="hover:bg-[#fafafa] transition-colors">
-                      <div className="px-4 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-4">
-                        <div className="flex items-center gap-3 min-w-0 sm:w-[38%]">
+                    <div key={ch.id}>
+                      <div className="px-4 py-2.5 grid grid-cols-[minmax(0,1fr)_auto_26px] sm:grid-cols-[minmax(0,1fr)_72px_88px_140px_32px] items-center gap-x-4 gap-y-1 hover:bg-[#fafafa] transition-colors">
+                        <div className="flex items-center gap-3 min-w-0">
                           <ChannelBrandBadge channelId={ch.id} />
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="text-[13px] font-medium text-[#111111] truncate">
-                                {ch.label}
+                            <span className="text-[13px] font-medium text-[#111111] block truncate">
+                              {ch.label}
+                            </span>
+                            {ch.destinationUrl ? (
+                              <a
+                                href={ch.destinationUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={ch.destinationUrl}
+                                className="text-[11px] text-[#5f6368] hover:text-[#111111] hover:underline inline-flex items-center gap-1 max-w-full"
+                              >
+                                <span className="truncate">{ch.handleOrTarget}</span>
+                                <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              </a>
+                            ) : (
+                              <span className="text-[11px] text-[#5f6368] block truncate">
+                                {ch.handleOrTarget}
                               </span>
-                              <span className="px-1.5 py-0.2 rounded-[4px] bg-[#f3f4f6] text-[#5f6368] text-[10px] font-medium shrink-0">
-                                {isSocial ? "Social Follow" : "Review"}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-1.5 text-[11px] text-[#5f6368] min-w-0">
-                              <span className="truncate">{ch.handleOrTarget}</span>
-                              {ch.destinationUrl && (
-                                <a
-                                  href={ch.destinationUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  title={ch.destinationUrl}
-                                  className="text-[#00807A] hover:underline inline-flex items-center shrink-0"
-                                >
-                                  <ExternalLink className="w-3 h-3" />
-                                </a>
-                              )}
-                            </div>
+                            )}
                           </div>
                         </div>
 
-                        {/* Progress Bar (Subtle & Clean) */}
-                        <div className="hidden md:flex flex-1 items-center gap-2.5 max-w-[240px]">
-                          <div className="w-full h-[6px] rounded-full bg-[#f1f3f4] overflow-hidden">
+                        <span className="hidden sm:block text-right text-[12px] font-semibold text-[#111111] tabular-nums">
+                          {ch.clicks}
+                        </span>
+                        <span className="hidden sm:block text-right text-[12px] text-[#111111] tabular-nums">
+                          {ch.verifiedConversions}
+                        </span>
+                        <div className="hidden sm:flex items-center gap-2">
+                          <div className="flex-1 h-[4px] rounded-full bg-[#f1f3f4] overflow-hidden">
                             <div
-                              className={`h-full rounded-full transition-all duration-300 ${
-                                isSocial ? "bg-[#15803d]" : "bg-[#111111]"
-                              }`}
+                              className="h-full rounded-full bg-[#111111]"
                               style={{ width: `${ch.convRate}%` }}
                             />
                           </div>
-                          <span className="text-[11px] font-medium text-[#5f6368] tabular-nums shrink-0 w-9 text-right">
+                          <span className="w-8 text-right text-[11px] text-[#5f6368] tabular-nums">
                             {ch.convRate}%
                           </span>
                         </div>
 
-                        {/* Numbers + Edit URL Button */}
-                        <div className="flex items-center gap-3 shrink-0 text-right tabular-nums text-[12px]">
-                          <div>
-                            <span className="font-semibold text-[#111111]">
-                              {ch.clicks}
-                            </span>{" "}
-                            <span className="text-[#5f6368]">clicks</span>
-                          </div>
-                          <span className="text-[#d1d5db]">→</span>
-                          <div>
-                            <span className="font-semibold text-[#15803d]">
-                              {ch.verifiedConversions}
-                            </span>{" "}
-                            <span className="text-[#5f6368]">
-                              {isSocial ? "followed" : "reviewed"}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              isEditing
-                                ? setEditingChannelId(null)
-                                : openEditChannel(ch)
-                            }
-                            className="h-[26px] px-2 rounded-[4px] border border-[#d1d5db] bg-white hover:bg-[#f3f4f6] text-[11px] font-medium text-[#111111] inline-flex items-center gap-1 cursor-pointer transition-colors"
-                          >
-                            <Pencil className="w-3 h-3 text-[#5f6368]" />
-                            <span>{isEditing ? "Close" : "Edit URL"}</span>
-                          </button>
-                        </div>
+                        {/* Mobile: compact stat line */}
+                        <span className="sm:hidden text-right text-[11px] text-[#5f6368] tabular-nums">
+                          {ch.clicks} clicks · {ch.verifiedConversions} {group.verb}
+                        </span>
+
+                        <button
+                          type="button"
+                          title={isEditing ? "Close" : "Edit destination URL"}
+                          aria-label={isEditing ? `Close ${ch.label} editor` : `Edit ${ch.label} URL`}
+                          aria-expanded={isEditing}
+                          onClick={() =>
+                            isEditing
+                              ? setEditingChannelId(null)
+                              : openEditChannel(ch)
+                          }
+                          className={`inline-flex h-[26px] w-[26px] rounded-[4px] items-center justify-center cursor-pointer transition-colors ${
+                            isEditing
+                              ? "bg-[#f3f4f6] text-[#111111]"
+                              : "text-[#5f6368] hover:bg-[#f3f4f6] hover:text-[#111111]"
+                          }`}
+                        >
+                          {isEditing ? <X className="w-3.5 h-3.5" /> : <Pencil className="w-3 h-3" />}
+                        </button>
                       </div>
 
                       {isEditing && (
@@ -2098,7 +2096,7 @@ export default function ReviewsPage() {
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <div>
                               <label className="block text-[10.5px] font-medium text-[#5f6368] mb-1">
-                                Display Handle / Subtitle
+                                Display name or handle
                               </label>
                               <input
                                 type="text"
@@ -2110,7 +2108,7 @@ export default function ReviewsPage() {
                             </div>
                             <div>
                               <label className="block text-[10.5px] font-medium text-[#5f6368] mb-1">
-                                Destination URL (opened when customer taps)
+                                Destination URL
                               </label>
                               <input
                                 type="url"
@@ -2143,7 +2141,7 @@ export default function ReviewsPage() {
                                 onClick={handleSaveEditChannel}
                                 className="h-[26px] px-3 rounded-[5px] bg-[#111111] text-white text-[11px] font-medium hover:bg-[#222222] cursor-pointer"
                               >
-                                Save Destination URL
+                                Save URL
                               </button>
                             </div>
                           </div>
@@ -2153,10 +2151,12 @@ export default function ReviewsPage() {
                   );
                 }
               )}
-            </div>
+                </div>
+              </div>
+            ))}
           </section>
 
-          {/* 4. Recent In-Store Scans & Activity Log */}
+          {/* Recent scan / click / redemption feed */}
           <section
             aria-label="Recent in-store activity feed"
             className="bg-white border border-[#e8e8e8] rounded-[8px] overflow-hidden"
@@ -2164,17 +2164,17 @@ export default function ReviewsPage() {
             <div className="px-4 py-3 border-b border-[#e5e7eb] flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-[14px] font-semibold text-[#111111]">
-                  Recent Scan &amp; Conversion Activity
+                  Recent activity
                 </h2>
                 <p className="text-[12px] text-[#5f6368]">
-                  Verified visits, channel clicks, and promo redemptions
+                  Last 10 scans, clicks and conversions
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 {confirmResetStats ? (
                   <>
                     <span className="text-[11px] text-[#831c1e] font-medium">
-                      Reset demo counts to 0?
+                      Reset all counters to 0?
                     </span>
                     <button
                       type="button"
@@ -2187,7 +2187,7 @@ export default function ReviewsPage() {
                       }}
                       className="h-[24px] px-2 rounded-[4px] bg-[#831c1e] text-white text-[11px] font-medium cursor-pointer"
                     >
-                      Confirm Reset
+                      Reset
                     </button>
                     <button
                       type="button"
@@ -2201,10 +2201,10 @@ export default function ReviewsPage() {
                   <button
                     type="button"
                     onClick={() => setConfirmResetStats(true)}
-                    className="h-[26px] px-2.5 rounded-[5px] border border-[#e5e7eb] bg-white hover:bg-[#f9fafb] text-[11px] font-medium text-[#5f6368] hover:text-[#111111] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    className="h-[26px] px-2 rounded-[5px] hover:bg-[#f3f4f6] text-[11px] text-[#5f6368] hover:text-[#111111] inline-flex items-center gap-1 cursor-pointer transition-colors"
                   >
-                    <RotateCcw className="w-3 h-3" />
-                    <span>Reset demo stats</span>
+                    <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                    <span>Reset counters</span>
                   </button>
                 )}
               </div>
@@ -2228,19 +2228,20 @@ export default function ReviewsPage() {
                           {ev.channelLabel}
                         </span>
                         <span className="text-[11px] text-[#5f6368]">
-                          {storeAddressFor(ev.storeId)} · {ev.deviceOs} · {ev.source}
+                          {isAllStores ? `${storeAddressFor(ev.storeId)} · ` : ""}
+                          {ev.source} · {ev.deviceOs}
                         </span>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-3 shrink-0">
                       <span
-                        className={`px-2 py-0.5 rounded-[4px] text-[11px] font-medium ${
+                        className={`text-[11px] ${
                           ev.outcome.includes("Verified")
-                            ? "bg-[#dcfae5] text-[#04250e]"
+                            ? "text-[#15803d] font-medium"
                             : ev.outcome.includes("Shield")
-                            ? "bg-[#fffbeb] text-[#92400e] border border-[#fde68a]"
-                            : "bg-[#f3f4f6] text-[#111111]"
+                            ? "text-[#92400e] font-medium"
+                            : "text-[#5f6368]"
                         }`}
                       >
                         {ev.outcome}
