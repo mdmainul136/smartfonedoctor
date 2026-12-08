@@ -5,8 +5,13 @@ import { useParams } from "next/navigation";
 import { STORES, StoreLocation } from "@/lib/stores";
 import {
   useQrTracking,
+  channelDisplayName,
+  channelPlatform,
+  sortChannels,
+  PLATFORM_PRESETS,
   type TrackingChannelId,
   type ChannelMetric,
+  type ChannelPlatform,
   type CouponCode,
 } from "@/lib/qrTracking";
 import { ChannelBrandBadge } from "@/components/Dashboard/QrCodeSvg";
@@ -36,16 +41,6 @@ const STAR_LABELS: Record<number, string> = {
   1: "We're sorry. Tell the store manager what happened and we'll make it right.",
 };
 
-// Customer-facing names: shoppers know "Google", not "Google Business Profile".
-const CHANNEL_NAME: Record<TrackingChannelId, string> = {
-  gmb: "Google",
-  apple: "Apple Maps",
-  yelp: "Yelp",
-  instagram: "Instagram",
-  tiktok: "TikTok",
-  facebook: "Facebook",
-};
-
 function parseQuerySource(
   raw: string | null
 ): "Counter QR Standee" | "SMS Invite Link" | "Receipt QR" {
@@ -59,7 +54,7 @@ function resolveMatchingCoupon(
   coupons: CouponCode[],
   channelId: TrackingChannelId,
   storeId: number
-): { id?: string; code: string; discount: string } {
+): { id?: string; code: string; discount: string } | null {
   const exact = coupons.find(
     (c) => c.active && c.channelId === channelId && c.storeId === storeId
   );
@@ -80,10 +75,9 @@ function resolveMatchingCoupon(
   );
   if (globalAny) return { id: globalAny.id, code: globalAny.code, discount: globalAny.discount };
 
-  return {
-    code: `PHL${storeId}-${channelId.toUpperCase().slice(0, 3)}5`,
-    discount: "$5 Off",
-  };
+  // No active promo code covers this channel: offer no reward rather than
+  // inventing a code the counter staff have never seen.
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -289,6 +283,7 @@ export default function CustomerQrReviewHubPage() {
     setOpenSocial((cur) => (cur === channelId ? null : channelId));
     if (progress.perks[channelId]) return;
     const matched = resolveMatchingCoupon(activeCoupons, channelId, storeId);
+    if (!matched) return;
     updateProgress({
       ...progress,
       perks: {
@@ -335,72 +330,55 @@ export default function CustomerQrReviewHubPage() {
     setShieldSubmitted(true);
   };
 
-  const reviewItems: Array<{
+  // Built from the branch's channel list in admin: hidden ones are skipped,
+  // order follows admin, and each lands in its group by category.
+  type HubItem = {
     id: TrackingChannelId;
+    name: string;
+    platform: ChannelPlatform;
     sub: string;
     url: string;
-  }> = [
-    {
-      id: "gmb",
-      sub: "Write a review on Google Maps",
-      url:
-        activeChannels?.gmb?.destinationUrl ||
-        store.gmbUrl ||
-        "https://maps.google.com/?cid=1224574144326701657",
-    },
-    {
-      id: "apple",
-      sub: "Rate us on your iPhone",
-      url:
-        activeChannels?.apple?.destinationUrl ||
-        `https://maps.apple.com/?q=${encodeURIComponent(`SmartFoneDoctor ${store.address} Philadelphia`)}`,
-    },
-    {
-      id: "yelp",
-      sub: "Write a review on Yelp",
-      url:
-        activeChannels?.yelp?.destinationUrl ||
-        "https://www.yelp.com/biz/smart-fone-doctor-philadelphia",
-    },
-  ];
+    reward: string | null;
+  };
 
-  const socialItems: Array<{
-    id: TrackingChannelId;
-    sub: string;
-    reward: string;
-    url: string;
-  }> = [
-    {
-      id: "instagram",
-      sub: activeChannels?.instagram?.handleOrTarget || "@smartfonedoctor.philly",
-      reward: resolveMatchingCoupon(activeCoupons, "instagram", storeId).discount,
-      url:
-        activeChannels?.instagram?.destinationUrl ||
-        "https://www.instagram.com/smartfonedoctor.philly",
-    },
-    {
-      id: "tiktok",
-      sub: activeChannels?.tiktok?.handleOrTarget || "@smartfonedoctor",
-      reward: resolveMatchingCoupon(activeCoupons, "tiktok", storeId).discount,
-      url:
-        activeChannels?.tiktok?.destinationUrl ||
-        "https://www.tiktok.com/@smartfonedoctor",
-    },
-    {
-      id: "facebook",
-      sub: activeChannels?.facebook?.handleOrTarget || "fb.com/smartfonedoctorphilly",
-      reward: resolveMatchingCoupon(activeCoupons, "facebook", storeId).discount,
-      url:
-        activeChannels?.facebook?.destinationUrl ||
-        "https://www.facebook.com/smartfonedoctorphilly",
-    },
-  ];
+  const visibleChannels = sortChannels(activeChannels ?? {}).filter((ch) => !ch.hidden);
+
+  const toItem = (ch: ChannelMetric): HubItem | null => {
+    const platform = channelPlatform(ch);
+    // Google keeps a working fallback (the branch's Maps link) when no URL is set.
+    const url = ch.destinationUrl || (ch.id === "gmb" ? store.gmbUrl : "");
+    if (!url) return null;
+    const isReview = ch.category === "Review Directory";
+    return {
+      id: ch.id,
+      name: channelDisplayName(ch),
+      platform,
+      sub: isReview
+        ? PLATFORM_PRESETS[platform].reviewHint || ch.handleOrTarget || "Leave a review"
+        : ch.handleOrTarget,
+      url,
+      reward: isReview
+        ? null
+        : resolveMatchingCoupon(activeCoupons, ch.id, storeId)?.discount ?? null,
+    };
+  };
+
+  const reviewItems = visibleChannels
+    .filter((ch) => ch.category === "Review Directory")
+    .map(toItem)
+    .filter((i): i is HubItem => i !== null);
+
+  const socialItems = visibleChannels
+    .filter((ch) => ch.category === "Social Follow")
+    .map(toItem)
+    .filter((i): i is HubItem => i !== null);
 
   // When every social channel gives the same reward, say it once in the
   // section heading instead of repeating a chip on each row.
+  const rewards = socialItems.map((s) => s.reward);
   const sharedReward =
-    new Set(socialItems.map((s) => s.reward)).size === 1
-      ? socialItems[0].reward
+    rewards.length > 0 && rewards[0] && rewards.every((r) => r === rewards[0])
+      ? rewards[0]
       : null;
 
   const rowClass =
@@ -584,6 +562,7 @@ export default function CustomerQrReviewHubPage() {
             {/* Public reviews stay available at every rating. Hiding them
                 from unhappy customers ("review gating") breaks Google's
                 review policy. */}
+            {reviewItems.length > 0 && (
             <section aria-labelledby="public-review-heading" className="mt-6">
               <h2
                 id="public-review-heading"
@@ -600,17 +579,19 @@ export default function CustomerQrReviewHubPage() {
                     className="h-[36px] pl-1.5 pr-3 rounded-full border border-[#e5e7eb] bg-white hover:bg-[#f9fafb] inline-flex items-center gap-2 text-[13px] text-[#111111] cursor-pointer transition-colors"
                   >
                     <span className="scale-[0.8] origin-center -my-1">
-                      <ChannelBrandBadge channelId={item.id} />
+                      <ChannelBrandBadge channelId={item.id} platform={item.platform} />
                     </span>
-                    {CHANNEL_NAME[item.id]}
+                    {item.name}
                   </button>
                 ))}
               </div>
             </section>
+            )}
           </div>
         ) : (
           /* 4–5 stars: public review sites, then social follows */
           <div className="py-5 flex flex-col gap-6">
+            {reviewItems.length > 0 && (
             <section aria-labelledby="review-heading">
               <div className="px-5 mb-2 flex items-baseline justify-between gap-2">
                 <h2 id="review-heading" className="text-[14px] font-semibold">
@@ -626,10 +607,10 @@ export default function CustomerQrReviewHubPage() {
                       onClick={() => handleReviewClick(item.id, item.url)}
                       className={rowClass}
                     >
-                      <ChannelBrandBadge channelId={item.id} />
+                      <ChannelBrandBadge channelId={item.id} platform={item.platform} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-[15px] font-medium">
-                          {CHANNEL_NAME[item.id]}
+                          {item.name}
                         </span>
                         <span className="block text-[12px] text-[#5f6368] truncate">
                           {progress.done.includes(item.id) ? "Opened · thank you!" : item.sub}
@@ -641,17 +622,21 @@ export default function CustomerQrReviewHubPage() {
                 ))}
               </ul>
             </section>
+            )}
 
+            {socialItems.length > 0 && (
             <section aria-labelledby="follow-heading">
               <div className="px-5 mb-2 flex items-baseline justify-between gap-2">
                 <h2 id="follow-heading" className="text-[14px] font-semibold">
                   Follow us
                 </h2>
-                <span className="text-[12px] font-medium text-[#15803d]">
-                  {sharedReward
-                    ? `Get ${sharedReward.toLowerCase()} today`
-                    : "Unlock a reward today"}
-                </span>
+                {rewards.some(Boolean) && (
+                  <span className="text-[12px] font-medium text-[#15803d]">
+                    {sharedReward
+                      ? `Get ${sharedReward.toLowerCase()} today`
+                      : "Unlock a reward today"}
+                  </span>
+                )}
               </div>
               <ul className="mx-5 border border-[#e8e8e8] rounded-[10px] overflow-hidden divide-y divide-[#f0f0f0]">
                 {socialItems.map((soc) => {
@@ -662,20 +647,25 @@ export default function CustomerQrReviewHubPage() {
                     <li key={soc.id}>
                       <button
                         type="button"
-                        aria-expanded={isOpen}
-                        onClick={() => handleRevealSocial(soc.id)}
+                        aria-expanded={soc.reward ? isOpen : undefined}
+                        onClick={() =>
+                          // No reward on this channel: nothing to reveal, just open it.
+                          soc.reward
+                            ? handleRevealSocial(soc.id)
+                            : handleOpenSocial(soc.id, soc.url)
+                        }
                         className={rowClass}
                       >
-                        <ChannelBrandBadge channelId={soc.id} />
+                        <ChannelBrandBadge channelId={soc.id} platform={soc.platform} />
                         <span className="min-w-0 flex-1">
                           <span className="block text-[15px] font-medium">
-                            {CHANNEL_NAME[soc.id]}
+                            {soc.name}
                           </span>
                           <span className="block text-[12px] text-[#5f6368] truncate">
                             {soc.sub}
                           </span>
                         </span>
-                        {!sharedReward && !done && (
+                        {!sharedReward && !done && soc.reward && (
                           <span className="text-[12px] font-medium text-[#15803d] shrink-0">
                             {soc.reward}
                           </span>
@@ -686,7 +676,7 @@ export default function CustomerQrReviewHubPage() {
                       {isOpen && perk && (
                         <div className="px-4 pb-4 pt-1 bg-[#fafafa] border-t border-[#f0f0f0]">
                           <ol className="text-[12px] text-[#5f6368] list-decimal pl-4 space-y-0.5 marker:text-[#9ca3af]">
-                            <li>Follow us on {CHANNEL_NAME[soc.id]}.</li>
+                            <li>Follow us on {soc.name}.</li>
                             <li>Show this code and your follow at the counter.</li>
                           </ol>
                           <div className="mt-3 bg-white border border-dashed border-[#86efac] rounded-[8px] px-3 py-2.5 flex items-center justify-between gap-3">
@@ -702,7 +692,7 @@ export default function CustomerQrReviewHubPage() {
                             onClick={() => handleOpenSocial(soc.id, soc.url)}
                             className="mt-3 h-[44px] w-full rounded-[8px] bg-[#111111] hover:bg-[#222222] text-white text-[14px] font-medium cursor-pointer"
                           >
-                            Open {CHANNEL_NAME[soc.id]}
+                            Open {soc.name}
                           </button>
                           {isIos && (
                             <p className="mt-2 text-center text-[11px] text-[#5f6368]">
@@ -716,6 +706,7 @@ export default function CustomerQrReviewHubPage() {
                 })}
               </ul>
             </section>
+            )}
 
             {/* How to get back here — mostly an iPhone problem */}
             {progress.done.length > 0 && (

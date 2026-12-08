@@ -26,6 +26,8 @@ import type {
   CouponCode,
   TrackedLink,
   ChannelMetric,
+  ChannelCategory,
+  ChannelPlatform,
 } from "@/lib/qrTracking";
 
 export type ReviewPlatform = "Google" | "Yelp" | "Trustpilot" | "Facebook";
@@ -1521,15 +1523,16 @@ export async function updateQrChannelAction(input: {
   channelId: TrackingChannelId;
   handleOrTarget: string;
   destinationUrl: string;
+  /** Only applied to admin-added channels (built-ins keep their brand name). */
+  label?: string;
 }): Promise<{ success: boolean; state?: QrTrackingState; error?: string }> {
   try {
     await requireAdmin();
     const state = await loadOrSeedQrTrackingFromDb();
     const targetIds = input.storeId === "all" ? [1, 2, 3] : [input.storeId];
-    const cleanUrl = input.destinationUrl.trim();
-    const normalizedUrl =
-      cleanUrl && !/^https?:\/\//i.test(cleanUrl) ? `https://${cleanUrl}` : cleanUrl;
+    const normalizedUrl = normalizeChannelUrl(input.destinationUrl);
     const cleanHandle = input.handleOrTarget.trim();
+    const cleanLabel = input.label?.trim();
 
     const nextByStore = { ...state.byStore };
     for (const sid of targetIds) {
@@ -1544,6 +1547,7 @@ export async function updateQrChannelAction(input: {
             ...prev,
             handleOrTarget: cleanHandle || prev.handleOrTarget,
             destinationUrl: normalizedUrl || prev.destinationUrl,
+            label: prev.custom && cleanLabel ? cleanLabel : prev.label,
           },
         },
       };
@@ -1551,10 +1555,7 @@ export async function updateQrChannelAction(input: {
 
     state.byStore = nextByStore;
     await saveQrTrackingToDb(state);
-    revalidatePath("/admin/reviews");
-    revalidatePath("/review/phl-01");
-    revalidatePath("/review/phl-02");
-    revalidatePath("/review/phl-03");
+    revalidateStandeePages();
     return { success: true, state };
   } catch (err) {
     console.error("[updateQrChannelAction] Error:", err);
@@ -1563,6 +1564,137 @@ export async function updateQrChannelAction(input: {
       error: err instanceof Error ? err.message : "Failed to update channel URL",
     };
   }
+}
+
+// ─── Channel list management (add / hide / reorder / delete) ─────────────────
+// Channels live per branch inside the `qr-tracking` JSON row. "all" applies a
+// change to every branch so the three standees stay in sync.
+
+type QrChannelResult = { success: boolean; state?: QrTrackingState; error?: string };
+
+function revalidateStandeePages() {
+  revalidatePath("/admin/reviews");
+  revalidatePath("/review/phl-01");
+  revalidatePath("/review/phl-02");
+  revalidatePath("/review/phl-03");
+}
+
+async function mutateQrChannels(
+  storeId: number | "all",
+  label: string,
+  mutate: (channels: Record<string, ChannelMetric>, sid: number) => Record<string, ChannelMetric>
+): Promise<QrChannelResult> {
+  try {
+    await requireAdmin();
+    const state = await loadOrSeedQrTrackingFromDb();
+    const targetIds = storeId === "all" ? [1, 2, 3] : [storeId];
+    const nextByStore = { ...state.byStore };
+    for (const sid of targetIds) {
+      const store = nextByStore[sid];
+      if (!store) continue;
+      nextByStore[sid] = { ...store, channels: mutate({ ...store.channels }, sid) };
+    }
+    state.byStore = nextByStore;
+    await saveQrTrackingToDb(state);
+    revalidateStandeePages();
+    return { success: true, state };
+  } catch (err) {
+    console.error(`[${label}] Error:`, err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Failed to update channels",
+    };
+  }
+}
+
+function normalizeChannelUrl(raw: string): string {
+  const clean = raw.trim();
+  return clean && !/^https?:\/\//i.test(clean) ? `https://${clean}` : clean;
+}
+
+export async function addQrChannelAction(input: {
+  storeId: number | "all";
+  platform: ChannelPlatform;
+  label: string;
+  category: ChannelCategory;
+  handleOrTarget: string;
+  destinationUrl: string;
+}): Promise<QrChannelResult> {
+  const url = normalizeChannelUrl(input.destinationUrl);
+  const label = input.label.trim();
+  if (!url || !label) {
+    return { success: false, error: "Name and URL are required." };
+  }
+  try {
+    await requireAdmin();
+  } catch {
+    return { success: false, error: "Unauthorized" };
+  }
+  // One id shared by every branch, so stats and coupons line up across stores.
+  const state = await loadOrSeedQrTrackingFromDb().catch(() => null);
+  const taken = new Set(
+    Object.values(state?.byStore ?? {}).flatMap((s) => Object.keys(s.channels))
+  );
+  const base = input.platform === "other" ? "custom" : input.platform;
+  const id = taken.has(base) ? `${base}-${Date.now().toString(36)}` : base;
+
+  return mutateQrChannels(input.storeId, "addQrChannelAction", (channels) => {
+    const maxOrder = Object.values(channels).reduce(
+      (m, c, i) => Math.max(m, c.order ?? i),
+      -1
+    );
+    channels[id] = {
+      id,
+      label,
+      category: input.category,
+      handleOrTarget: input.handleOrTarget.trim(),
+      destinationUrl: url,
+      clicks: 0,
+      verifiedConversions: 0,
+      verificationMethod: "Counter check",
+      platform: input.platform,
+      order: maxOrder + 1,
+      custom: true,
+    };
+    return channels;
+  });
+}
+
+export async function setQrChannelHiddenAction(input: {
+  storeId: number | "all";
+  channelId: TrackingChannelId;
+  hidden: boolean;
+}): Promise<QrChannelResult> {
+  return mutateQrChannels(input.storeId, "setQrChannelHiddenAction", (channels) => {
+    const ch = channels[input.channelId];
+    if (ch) channels[input.channelId] = { ...ch, hidden: input.hidden };
+    return channels;
+  });
+}
+
+/** Saves a new order. `orderedIds` lists every channel id in the wanted order. */
+export async function reorderQrChannelsAction(input: {
+  storeId: number | "all";
+  orderedIds: TrackingChannelId[];
+}): Promise<QrChannelResult> {
+  return mutateQrChannels(input.storeId, "reorderQrChannelsAction", (channels) => {
+    input.orderedIds.forEach((cid, index) => {
+      const ch = channels[cid];
+      if (ch) channels[cid] = { ...ch, order: index };
+    });
+    return channels;
+  });
+}
+
+/** Only admin-added channels can be deleted; built-ins are re-seeded, so hide those. */
+export async function deleteQrChannelAction(input: {
+  storeId: number | "all";
+  channelId: TrackingChannelId;
+}): Promise<QrChannelResult> {
+  return mutateQrChannels(input.storeId, "deleteQrChannelAction", (channels) => {
+    if (channels[input.channelId]?.custom) delete channels[input.channelId];
+    return channels;
+  });
 }
 
 export async function updateQrCouponAction(

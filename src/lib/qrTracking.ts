@@ -12,6 +12,10 @@ import {
   updateQrTrackedLinkAction,
   deleteQrTrackedLinkAction,
   updateQrChannelAction,
+  addQrChannelAction,
+  setQrChannelHiddenAction,
+  reorderQrChannelsAction,
+  deleteQrChannelAction,
   resetQrDemoStatsAction,
 } from "@/actions/reviews";
 
@@ -68,23 +72,105 @@ export function buildTrackedLinkUrl(
   return `${base.replace(/\/$/, "")}${buildTrackedLinkPath(link)}`;
 }
 
-export type TrackingChannelId =
-  | "gmb"
+/**
+ * Channel ids are free-form strings so admins can add platforms (YouTube,
+ * Nextdoor, …). The six original ids below are always present for every
+ * branch; admins can hide them but not delete them.
+ */
+export type TrackingChannelId = string;
+
+export const BUILT_IN_CHANNEL_IDS = [
+  "gmb",
+  "apple",
+  "yelp",
+  "instagram",
+  "tiktok",
+  "facebook",
+] as const;
+
+export type ChannelCategory = "Review Directory" | "Social Follow";
+
+export type ChannelPlatform =
+  | "google"
   | "apple"
   | "yelp"
+  | "facebook"
   | "instagram"
   | "tiktok"
-  | "facebook";
+  | "youtube"
+  | "x"
+  | "nextdoor"
+  | "other";
+
+/** Customer-facing name, default group and review-row subtitle per platform. */
+export const PLATFORM_PRESETS: Record<
+  ChannelPlatform,
+  { name: string; category: ChannelCategory; reviewHint?: string }
+> = {
+  google: { name: "Google", category: "Review Directory", reviewHint: "Write a review on Google Maps" },
+  apple: { name: "Apple Maps", category: "Review Directory", reviewHint: "Rate us on your iPhone" },
+  yelp: { name: "Yelp", category: "Review Directory", reviewHint: "Write a review on Yelp" },
+  facebook: { name: "Facebook", category: "Social Follow", reviewHint: "Recommend us on Facebook" },
+  instagram: { name: "Instagram", category: "Social Follow" },
+  tiktok: { name: "TikTok", category: "Social Follow" },
+  youtube: { name: "YouTube", category: "Social Follow" },
+  x: { name: "X (Twitter)", category: "Social Follow" },
+  nextdoor: { name: "Nextdoor", category: "Review Directory", reviewHint: "Recommend us on Nextdoor" },
+  other: { name: "Other", category: "Social Follow" },
+};
 
 export interface ChannelMetric {
   id: TrackingChannelId;
   label: string;
-  category: "Review Directory" | "Social Follow";
+  category: ChannelCategory;
   handleOrTarget: string;
   destinationUrl: string;
   clicks: number;
   verifiedConversions: number; // Reviews posted or Follows verified via perk/API
   verificationMethod: string;
+  /** Which brand this channel is. Built-ins infer it from their id. */
+  platform?: ChannelPlatform;
+  /** Hidden channels keep their stats but aren't shown to customers. */
+  hidden?: boolean;
+  /** Position within its group on the customer page (lower first). */
+  order?: number;
+  /** Added from admin (can be deleted); built-ins can only be hidden. */
+  custom?: boolean;
+}
+
+const BUILT_IN_PLATFORM: Record<string, ChannelPlatform> = {
+  gmb: "google",
+  apple: "apple",
+  yelp: "yelp",
+  instagram: "instagram",
+  tiktok: "tiktok",
+  facebook: "facebook",
+};
+
+export function channelPlatform(ch: Pick<ChannelMetric, "id" | "platform">): ChannelPlatform {
+  return ch.platform ?? BUILT_IN_PLATFORM[ch.id] ?? "other";
+}
+
+/** Name a customer recognises ("Google", "YouTube"), or the admin's label for "Other". */
+export function channelDisplayName(
+  ch: Pick<ChannelMetric, "id" | "platform" | "label">
+): string {
+  const platform = channelPlatform(ch);
+  return platform === "other" ? ch.label : PLATFORM_PRESETS[platform].name;
+}
+
+/** Channels in display order: explicit `order`, then built-in order, then id. */
+export function sortChannels(channels: Record<string, ChannelMetric> | ChannelMetric[]): ChannelMetric[] {
+  const list = Array.isArray(channels) ? channels : Object.values(channels);
+  const builtInRank = (id: string) => {
+    const i = (BUILT_IN_CHANNEL_IDS as readonly string[]).indexOf(id);
+    return i === -1 ? 100 : i;
+  };
+  return [...list].sort((a, b) => {
+    const ao = a.order ?? builtInRank(a.id);
+    const bo = b.order ?? builtInRank(b.id);
+    return ao - bo || a.id.localeCompare(b.id);
+  });
 }
 
 export interface QrScanEvent {
@@ -851,6 +937,7 @@ export function useQrTracking() {
       channelId: TrackingChannelId;
       handleOrTarget: string;
       destinationUrl: string;
+      label?: string;
     }) => {
       const current = loadState();
       const targetIds = input.storeId === "all" ? [1, 2, 3] : [input.storeId];
@@ -888,6 +975,50 @@ export function useQrTracking() {
     []
   );
 
+  // ─── Channel list: add / hide / reorder / delete ───────────────────────────
+  // Server is the source of truth here (ids are assigned server-side), so these
+  // apply the returned state instead of guessing optimistically.
+  const applyServerState = useCallback(
+    (promise: Promise<{ success: boolean; state?: StoredPayload; error?: string }>) =>
+      promise
+        .then((res) => {
+          if (res.success && res.state) {
+            saveState(res.state);
+            setData(res.state);
+          }
+          return res;
+        })
+        .catch((err: unknown) => ({
+          success: false,
+          error: err instanceof Error ? err.message : "Request failed",
+        })),
+    []
+  );
+
+  const addChannel = useCallback(
+    (input: Parameters<typeof addQrChannelAction>[0]) =>
+      applyServerState(addQrChannelAction(input)),
+    [applyServerState]
+  );
+
+  const setChannelHidden = useCallback(
+    (input: Parameters<typeof setQrChannelHiddenAction>[0]) =>
+      applyServerState(setQrChannelHiddenAction(input)),
+    [applyServerState]
+  );
+
+  const reorderChannels = useCallback(
+    (input: Parameters<typeof reorderQrChannelsAction>[0]) =>
+      applyServerState(reorderQrChannelsAction(input)),
+    [applyServerState]
+  );
+
+  const deleteChannel = useCallback(
+    (input: Parameters<typeof deleteQrChannelAction>[0]) =>
+      applyServerState(deleteQrChannelAction(input)),
+    [applyServerState]
+  );
+
   const resetDemoStats = useCallback((storeId?: number) => {
     void resetQrDemoStatsAction(storeId)
       .then((res) => {
@@ -915,6 +1046,10 @@ export function useQrTracking() {
     updateLink,
     deleteLink,
     updateChannel,
+    addChannel,
+    setChannelHidden,
+    reorderChannels,
+    deleteChannel,
     resetDemoStats,
   };
 }

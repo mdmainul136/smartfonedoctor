@@ -6,6 +6,12 @@ import { useStoreContext } from "@/lib/storeContext";
 import {
   useQrTracking,
   TrackingChannelId,
+  PLATFORM_PRESETS,
+  channelDisplayName,
+  sortChannels,
+  type ChannelCategory,
+  type ChannelMetric,
+  type ChannelPlatform,
   buildTrackedLinkPath,
   buildTrackedLinkUrl,
   formatRelativeEventTime,
@@ -45,6 +51,10 @@ import {
   RefreshCw,
   Pencil,
   RotateCcw,
+  ArrowUp,
+  ArrowDown,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 
 type Platform = ReviewPlatform;
@@ -54,14 +64,18 @@ type ReplyTone = "seo-entity" | "manager-recovery" | "warranty-check";
 
 type Review = AdminReview;
 
-const CHANNEL_NAME: Record<TrackingChannelId, string> = {
-  gmb: "Google",
-  apple: "Apple Maps",
-  yelp: "Yelp",
-  instagram: "Instagram",
-  tiktok: "TikTok",
-  facebook: "Facebook",
-};
+const PLATFORM_OPTIONS: ChannelPlatform[] = [
+  "google",
+  "apple",
+  "yelp",
+  "facebook",
+  "instagram",
+  "tiktok",
+  "youtube",
+  "x",
+  "nextdoor",
+  "other",
+];
 
 const REPLYABLE_VIA_API: Record<Platform, boolean> = {
   Google: true,
@@ -143,6 +157,10 @@ export default function ReviewsPage() {
     updateLink,
     deleteLink,
     updateChannel,
+    addChannel,
+    setChannelHidden,
+    reorderChannels,
+    deleteChannel,
     resetDemoStats,
   } = useQrTracking();
 
@@ -223,7 +241,104 @@ export default function ReviewsPage() {
   const [editingChannelId, setEditingChannelId] = useState<TrackingChannelId | null>(null);
   const [editChannelHandle, setEditChannelHandle] = useState("");
   const [editChannelUrl, setEditChannelUrl] = useState("");
+  const [editChannelLabel, setEditChannelLabel] = useState("");
   const [confirmResetStats, setConfirmResetStats] = useState(false);
+
+  // ── QR Tab: "New platform" form ───────────────────────────────────────────
+  const [showChannelForm, setShowChannelForm] = useState(false);
+  const [newChannelPlatform, setNewChannelPlatform] = useState<ChannelPlatform>("youtube");
+  const [newChannelLabel, setNewChannelLabel] = useState(PLATFORM_PRESETS.youtube.name);
+  const [newChannelCategory, setNewChannelCategory] = useState<ChannelCategory>(
+    PLATFORM_PRESETS.youtube.category
+  );
+  const [newChannelHandle, setNewChannelHandle] = useState("");
+  const [newChannelUrl, setNewChannelUrl] = useState("");
+  const [savingChannel, setSavingChannel] = useState(false);
+  const [confirmDeleteChannelId, setConfirmDeleteChannelId] = useState<string | null>(null);
+
+  const pickNewChannelPlatform = (p: ChannelPlatform) => {
+    setNewChannelPlatform(p);
+    setNewChannelCategory(PLATFORM_PRESETS[p].category);
+    setNewChannelLabel(p === "other" ? "" : PLATFORM_PRESETS[p].name);
+  };
+
+  const resetChannelForm = () => {
+    setShowChannelForm(false);
+    pickNewChannelPlatform("youtube");
+    setNewChannelHandle("");
+    setNewChannelUrl("");
+  };
+
+  const handleAddChannel = async () => {
+    if (!newChannelLabel.trim() || !newChannelUrl.trim()) return;
+    setSavingChannel(true);
+    const res = await addChannel({
+      storeId: isAllStores ? "all" : selectedStoreId,
+      platform: newChannelPlatform,
+      label: newChannelLabel.trim(),
+      category: newChannelCategory,
+      handleOrTarget: newChannelHandle.trim(),
+      destinationUrl: newChannelUrl.trim(),
+    });
+    setSavingChannel(false);
+    if (res.success) {
+      setNoticeBanner(
+        `Added ${newChannelLabel.trim()} to ${isAllStores ? "all branches" : selectedStore.address}. It's live on the standee.`
+      );
+      resetChannelForm();
+    } else {
+      setNoticeBanner(res.error || "Couldn't add the platform.");
+    }
+  };
+
+  const channelScope = isAllStores ? "all" : selectedStoreId;
+
+  const toggleChannelHidden = async (ch: { id: string; hidden?: boolean; label: string }) => {
+    const res = await setChannelHidden({
+      storeId: channelScope,
+      channelId: ch.id,
+      hidden: !ch.hidden,
+    });
+    setNoticeBanner(
+      res.success
+        ? `${ch.label} is now ${ch.hidden ? "shown" : "hidden"} on the standee.`
+        : res.error || "Couldn't update the platform."
+    );
+  };
+
+  /** Swap a channel with its neighbour inside its group, then save the full order. */
+  const moveChannel = async (
+    group: { id: string }[],
+    index: number,
+    direction: -1 | 1
+  ) => {
+    const target = index + direction;
+    if (target < 0 || target >= group.length) return;
+    const reordered = [...group];
+    [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
+    // Keep review sites before social profiles in the saved order.
+    const otherGroup = allChannelsOrdered.filter(
+      (c) => !group.some((g) => g.id === c.id)
+    );
+    const groupFirst = group.some((g) =>
+      qrSummary.directoryChannels.some((d) => d.id === g.id)
+    );
+    const orderedIds = (groupFirst
+      ? [...reordered, ...otherGroup]
+      : [...otherGroup, ...reordered]
+    ).map((c) => c.id);
+    const res = await reorderChannels({ storeId: channelScope, orderedIds });
+    if (!res.success) setNoticeBanner(res.error || "Couldn't reorder.");
+  };
+
+  const handleDeleteChannel = async (ch: { id: string; label: string }) => {
+    const res = await deleteChannel({ storeId: channelScope, channelId: ch.id });
+    setConfirmDeleteChannelId(null);
+    if (editingChannelId === ch.id) setEditingChannelId(null);
+    setNoticeBanner(
+      res.success ? `Removed ${ch.label}. Its past stats are gone too.` : res.error || "Couldn't remove it."
+    );
+  };
 
   const handleAddCoupon = () => {
     if (!newCouponCode.trim()) return;
@@ -297,10 +412,12 @@ export default function ReviewsPage() {
     id: TrackingChannelId;
     handleOrTarget: string;
     destinationUrl: string;
+    label: string;
   }) => {
     setEditingChannelId(ch.id);
     setEditChannelHandle(ch.handleOrTarget);
     setEditChannelUrl(ch.destinationUrl);
+    setEditChannelLabel(ch.label);
   };
 
   const handleSaveEditChannel = () => {
@@ -310,12 +427,13 @@ export default function ReviewsPage() {
       channelId: editingChannelId,
       handleOrTarget: editChannelHandle.trim(),
       destinationUrl: editChannelUrl.trim(),
+      label: editChannelLabel.trim(),
     });
     setEditingChannelId(null);
     setNoticeBanner(
-      `Updated destination URL for ${editingChannelId.toUpperCase()} (${
+      `Updated ${channelNameById(editingChannelId)} for ${
         isAllStores ? "all 3 branches" : selectedStore.address
-      }) — live on customer standee now.`
+      }. Live on the standee now.`
     );
   };
 
@@ -355,17 +473,30 @@ export default function ReviewsPage() {
     };
   }, [storeReviews]);
 
+  // Every channel in scope, in display order. "All stores" follows branch 1's
+  // order and adds any channel that exists only at another branch.
+  const allChannelsOrdered = useMemo(() => {
+    const targetIds = isAllStores ? [1, 2, 3] : [selectedStoreId];
+    const merged: Record<string, ChannelMetric> = {};
+    for (const sid of targetIds) {
+      const st = byStore[sid];
+      if (!st) continue;
+      for (const ch of Object.values(st.channels)) {
+        if (!merged[ch.id]) merged[ch.id] = ch;
+      }
+    }
+    return sortChannels(merged);
+  }, [byStore, isAllStores, selectedStoreId]);
+
+  const channelNameById = (id: string) => {
+    const ch = allChannelsOrdered.find((c) => c.id === id);
+    return ch ? channelDisplayName(ch) : id;
+  };
+
   // Aggregate QR & Social Flow Analytics for selectedStoreId or All 3 Stores
   const qrSummary = useMemo(() => {
     const targetIds = isAllStores ? [1, 2, 3] : [selectedStoreId];
-    const channelOrder: TrackingChannelId[] = [
-      "gmb",
-      "apple",
-      "yelp",
-      "instagram",
-      "tiktok",
-      "facebook",
-    ];
+    const channelOrder: TrackingChannelId[] = allChannelsOrdered.map((c) => c.id);
 
     let totalScans = 0;
     let iosScans = 0;
@@ -375,9 +506,7 @@ export default function ReviewsPage() {
     let shieldIntercepts = 0;
 
     const aggregatedChannels = channelOrder.map((cid) => {
-      const base =
-        (isAllStores ? byStore[1] : byStore[selectedStoreId] ?? byStore[1])?.channels[cid] ??
-        byStore[1].channels[cid];
+      const base = allChannelsOrdered.find((c) => c.id === cid)!;
       let clicks = 0;
       let verifiedConversions = 0;
       targetIds.forEach((sid) => {
@@ -445,7 +574,7 @@ export default function ReviewsPage() {
       socialVerified,
       scopedEvents,
     };
-  }, [byStore, events, isAllStores, selectedStoreId]);
+  }, [byStore, events, isAllStores, selectedStoreId, allChannelsOrdered]);
 
   const visibleReviews = useMemo(() => {
     const list = storeReviews.filter((r) => {
@@ -1752,13 +1881,12 @@ export default function ReviewsPage() {
                         }
                         className="w-full h-[32px] px-2 rounded-[5px] border border-[#d1d5db] text-[12px] bg-white focus:outline-none focus:border-[#111111] cursor-pointer"
                       >
-                        <option value="all">All Channels</option>
-                        <option value="instagram">Instagram Follow</option>
-                        <option value="tiktok">TikTok Follow</option>
-                        <option value="facebook">Facebook Page</option>
-                        <option value="gmb">Google Business Review</option>
-                        <option value="apple">Apple Maps Tap</option>
-                        <option value="yelp">Yelp Review</option>
+                        <option value="all">Any channel</option>
+                        {allChannelsOrdered.map((ch) => (
+                          <option key={ch.id} value={ch.id}>
+                            {channelDisplayName(ch)}
+                          </option>
+                        ))}
                       </select>
                     </div>
                     <div>
@@ -1847,13 +1975,12 @@ export default function ReviewsPage() {
                               }
                               className="w-full h-[30px] px-2 rounded-[5px] border border-[#d1d5db] text-[12px] bg-white focus:outline-none focus:border-[#111111] cursor-pointer"
                             >
-                              <option value="all">All Channels</option>
-                              <option value="instagram">Instagram Follow</option>
-                              <option value="tiktok">TikTok Follow</option>
-                              <option value="facebook">Facebook Page</option>
-                              <option value="gmb">Google Business Review</option>
-                              <option value="apple">Apple Maps Tap</option>
-                              <option value="yelp">Yelp Review</option>
+                              <option value="all">Any channel</option>
+                              {allChannelsOrdered.map((ch) => (
+                                <option key={ch.id} value={ch.id}>
+                                  {channelDisplayName(ch)}
+                                </option>
+                              ))}
                             </select>
                           </div>
                           <div>
@@ -1905,7 +2032,7 @@ export default function ReviewsPage() {
                         <span className="text-[11px] text-[#5f6368] mt-0.5 block truncate">
                           {item.channelId === "all"
                             ? "Any channel"
-                            : CHANNEL_NAME[item.channelId]}
+                            : channelNameById(item.channelId)}
                           {isAllStores &&
                             ` · ${
                               item.storeId === "all"
@@ -1988,23 +2115,137 @@ export default function ReviewsPage() {
             aria-label="Channel destinations and conversion"
             className="bg-white border border-[#e8e8e8] rounded-[8px] overflow-hidden"
           >
-            <div className="px-4 py-3 border-b border-[#e5e7eb]">
+            <div className="px-4 py-3 border-b border-[#e5e7eb] flex items-center justify-between gap-3">
+              <div>
               <h2 className="text-[14px] font-semibold text-[#111111]">
                 Standee destinations
               </h2>
               <p className="text-[12px] text-[#5f6368]">
-                Where customers land after scanning. URL changes go live on the
+                Where customers land after scanning. Changes go live on the
                 standee right away.
               </p>
+              </div>
+              {!showChannelForm && (
+                <button
+                  type="button"
+                  onClick={() => setShowChannelForm(true)}
+                  className="h-[28px] px-2.5 rounded-[5px] border border-[#d1d5db] bg-white hover:bg-[#f3f4f6] text-[#111111] text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5 text-[#5f6368]" aria-hidden="true" />
+                  <span>New platform</span>
+                </button>
+              )}
             </div>
 
+            {showChannelForm && (
+              <div className="p-4 bg-[#f9fafb] border-b border-[#e5e7eb] flex flex-col gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  <div>
+                    <label htmlFor="new-channel-platform" className="block text-[11px] font-medium text-[#5f6368] mb-1">
+                      Platform
+                    </label>
+                    <select
+                      id="new-channel-platform"
+                      value={newChannelPlatform}
+                      onChange={(e) => pickNewChannelPlatform(e.target.value as ChannelPlatform)}
+                      className="w-full h-[32px] px-2 rounded-[5px] border border-[#d1d5db] text-[12px] bg-white focus:outline-none focus:border-[#111111] cursor-pointer"
+                    >
+                      {PLATFORM_OPTIONS.map((p) => (
+                        <option key={p} value={p}>
+                          {PLATFORM_PRESETS[p].name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="new-channel-type" className="block text-[11px] font-medium text-[#5f6368] mb-1">
+                      Shown under
+                    </label>
+                    <select
+                      id="new-channel-type"
+                      value={newChannelCategory}
+                      onChange={(e) => setNewChannelCategory(e.target.value as ChannelCategory)}
+                      className="w-full h-[32px] px-2 rounded-[5px] border border-[#d1d5db] text-[12px] bg-white focus:outline-none focus:border-[#111111] cursor-pointer"
+                    >
+                      <option value="Review Directory">Leave a review</option>
+                      <option value="Social Follow">Follow us (gets a reward)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="new-channel-label" className="block text-[11px] font-medium text-[#5f6368] mb-1">
+                      Name
+                    </label>
+                    <input
+                      id="new-channel-label"
+                      type="text"
+                      value={newChannelLabel}
+                      onChange={(e) => setNewChannelLabel(e.target.value)}
+                      placeholder="e.g. Thumbtack"
+                      className="w-full h-[32px] px-2.5 rounded-[5px] border border-[#d1d5db] text-[12px] bg-white focus:outline-none focus:border-[#111111]"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="new-channel-handle" className="block text-[11px] font-medium text-[#5f6368] mb-1">
+                      Handle (optional)
+                    </label>
+                    <input
+                      id="new-channel-handle"
+                      type="text"
+                      value={newChannelHandle}
+                      onChange={(e) => setNewChannelHandle(e.target.value)}
+                      placeholder="e.g. @smartfonedoctor"
+                      className="w-full h-[32px] px-2.5 rounded-[5px] border border-[#d1d5db] text-[12px] bg-white focus:outline-none focus:border-[#111111]"
+                    />
+                  </div>
+                  <div className="sm:col-span-2 lg:col-span-4">
+                    <label htmlFor="new-channel-url" className="block text-[11px] font-medium text-[#5f6368] mb-1">
+                      Link customers open
+                    </label>
+                    <input
+                      id="new-channel-url"
+                      type="url"
+                      value={newChannelUrl}
+                      onChange={(e) => setNewChannelUrl(e.target.value)}
+                      placeholder="https://www.youtube.com/@smartfonedoctor"
+                      className="w-full h-[32px] px-2.5 rounded-[5px] border border-[#d1d5db] text-[12px] font-mono bg-white focus:outline-none focus:border-[#111111]"
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-[#5f6368]">
+                    Adds to{" "}
+                    <strong className="text-[#111111]">
+                      {isAllStores ? "all 3 branches" : selectedStore.address}
+                    </strong>
+                  </span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={resetChannelForm}
+                      className="h-[28px] px-2.5 rounded-[5px] border border-[#d1d5db] bg-white text-[12px] text-[#5f6368] hover:text-[#111111] cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleAddChannel}
+                      disabled={savingChannel || !newChannelLabel.trim() || !newChannelUrl.trim()}
+                      className="h-[28px] px-3 rounded-[5px] bg-[#111111] text-white text-[12px] font-medium hover:bg-[#222222] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {savingChannel ? "Adding…" : "Add platform"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Column headings */}
-            <div className="hidden sm:grid grid-cols-[minmax(0,1fr)_72px_88px_140px_32px] gap-4 px-4 py-2 bg-[#fafafa] border-b border-[#f2f2f2] text-[11px] font-medium text-[#5f6368]">
+            <div className="hidden sm:grid grid-cols-[minmax(0,1fr)_72px_88px_140px_136px] gap-4 px-4 py-2 bg-[#fafafa] border-b border-[#f2f2f2] text-[11px] font-medium text-[#5f6368]">
               <span>Channel</span>
               <span className="text-right">Clicks</span>
               <span className="text-right">Converted</span>
               <span>Rate</span>
-              <span className="sr-only">Edit</span>
+              <span className="sr-only">Actions</span>
             </div>
 
             {[
@@ -2016,18 +2257,31 @@ export default function ReviewsPage() {
                   {group.title}
                 </div>
                 <div className="divide-y divide-[#f2f2f2]">
+              {group.rows.length === 0 && (
+                <div className="px-4 py-3 text-[12px] text-[#5f6368]">
+                  Nothing here yet. Use “New platform” to add one.
+                </div>
+              )}
               {group.rows.map(
-                (ch) => {
+                (ch, idx) => {
                   const isEditing = editingChannelId === ch.id;
+                  const name = channelDisplayName(ch);
+                  const iconBtn =
+                    "inline-flex h-[26px] w-[26px] rounded-[4px] items-center justify-center cursor-pointer transition-colors text-[#5f6368] hover:bg-[#f3f4f6] hover:text-[#111111] disabled:opacity-30 disabled:cursor-default disabled:hover:bg-transparent";
 
                   return (
                     <div key={ch.id}>
-                      <div className="px-4 py-2.5 grid grid-cols-[minmax(0,1fr)_auto_26px] sm:grid-cols-[minmax(0,1fr)_72px_88px_140px_32px] items-center gap-x-4 gap-y-1 hover:bg-[#fafafa] transition-colors">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <ChannelBrandBadge channelId={ch.id} />
+                      <div className="px-4 py-2.5 grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_72px_88px_140px_136px] items-center gap-x-4 gap-y-1 hover:bg-[#fafafa] transition-colors">
+                        <div className={`flex items-center gap-3 min-w-0 ${ch.hidden ? "opacity-50" : ""}`}>
+                          <ChannelBrandBadge channelId={ch.id} platform={ch.platform} />
                           <div className="min-w-0">
-                            <span className="text-[13px] font-medium text-[#111111] block truncate">
-                              {ch.label}
+                            <span className="text-[13px] font-medium text-[#111111] flex items-center gap-1.5 min-w-0">
+                              <span className="truncate">{ch.custom ? ch.label : name}</span>
+                              {ch.hidden && (
+                                <span className="shrink-0 px-1.5 rounded-[4px] bg-[#f3f4f6] text-[10px] font-medium text-[#5f6368]">
+                                  Hidden
+                                </span>
+                              )}
                             </span>
                             {ch.destinationUrl ? (
                               <a
@@ -2066,34 +2320,100 @@ export default function ReviewsPage() {
                           </span>
                         </div>
 
-                        {/* Mobile: compact stat line */}
-                        <span className="sm:hidden text-right text-[11px] text-[#5f6368] tabular-nums">
-                          {ch.clicks} clicks · {ch.verifiedConversions} {group.verb}
-                        </span>
-
-                        <button
-                          type="button"
-                          title={isEditing ? "Close" : "Edit destination URL"}
-                          aria-label={isEditing ? `Close ${ch.label} editor` : `Edit ${ch.label} URL`}
-                          aria-expanded={isEditing}
-                          onClick={() =>
-                            isEditing
-                              ? setEditingChannelId(null)
-                              : openEditChannel(ch)
-                          }
-                          className={`inline-flex h-[26px] w-[26px] rounded-[4px] items-center justify-center cursor-pointer transition-colors ${
-                            isEditing
-                              ? "bg-[#f3f4f6] text-[#111111]"
-                              : "text-[#5f6368] hover:bg-[#f3f4f6] hover:text-[#111111]"
-                          }`}
-                        >
-                          {isEditing ? <X className="w-3.5 h-3.5" /> : <Pencil className="w-3 h-3" />}
-                        </button>
+                        <div className="flex items-center justify-end gap-0.5">
+                          {confirmDeleteChannelId === ch.id ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteChannel({ id: ch.id, label: name })}
+                                className="h-[26px] px-2 rounded-[4px] bg-[#831c1e] text-white text-[11px] font-medium cursor-pointer"
+                              >
+                                Remove
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteChannelId(null)}
+                                className="h-[26px] px-2 rounded-[4px] text-[11px] text-[#5f6368] hover:bg-[#f3f4f6] cursor-pointer"
+                              >
+                                Keep
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                title="Move up"
+                                aria-label={`Move ${name} up`}
+                                disabled={idx === 0}
+                                onClick={() => moveChannel(group.rows, idx, -1)}
+                                className={iconBtn}
+                              >
+                                <ArrowUp className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                title="Move down"
+                                aria-label={`Move ${name} down`}
+                                disabled={idx === group.rows.length - 1}
+                                onClick={() => moveChannel(group.rows, idx, 1)}
+                                className={iconBtn}
+                              >
+                                <ArrowDown className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                title={ch.hidden ? "Show on standee" : "Hide from standee"}
+                                aria-label={ch.hidden ? `Show ${name}` : `Hide ${name}`}
+                                aria-pressed={Boolean(ch.hidden)}
+                                onClick={() => toggleChannelHidden({ id: ch.id, hidden: ch.hidden, label: name })}
+                                className={iconBtn}
+                              >
+                                {ch.hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                              </button>
+                              <button
+                                type="button"
+                                title={isEditing ? "Close" : "Edit link"}
+                                aria-label={isEditing ? `Close ${name} editor` : `Edit ${name} link`}
+                                aria-expanded={isEditing}
+                                onClick={() =>
+                                  isEditing ? setEditingChannelId(null) : openEditChannel(ch)
+                                }
+                                className={`${iconBtn} ${isEditing ? "bg-[#f3f4f6] text-[#111111]" : ""}`}
+                              >
+                                {isEditing ? <X className="w-3.5 h-3.5" /> : <Pencil className="w-3 h-3" />}
+                              </button>
+                              {ch.custom && (
+                                <button
+                                  type="button"
+                                  title="Remove platform"
+                                  aria-label={`Remove ${name}`}
+                                  onClick={() => setConfirmDeleteChannelId(ch.id)}
+                                  className="inline-flex h-[26px] w-[26px] rounded-[4px] items-center justify-center cursor-pointer transition-colors text-[#5f6368] hover:bg-[#ffedea] hover:text-[#831c1e]"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
                       </div>
 
                       {isEditing && (
                         <div className="px-4 pb-3.5 pt-1 bg-[#f9fafb] border-t border-[#f2f2f2] flex flex-col gap-2.5">
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div className={`grid grid-cols-1 gap-2.5 ${ch.custom ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+                            {ch.custom && (
+                              <div>
+                                <label className="block text-[10.5px] font-medium text-[#5f6368] mb-1">
+                                  Name
+                                </label>
+                                <input
+                                  type="text"
+                                  value={editChannelLabel}
+                                  onChange={(e) => setEditChannelLabel(e.target.value)}
+                                  className="w-full h-[30px] px-2.5 rounded-[5px] border border-[#d1d5db] text-[12px] bg-white focus:outline-none focus:border-[#111111]"
+                                />
+                              </div>
+                            )}
                             <div>
                               <label className="block text-[10.5px] font-medium text-[#5f6368] mb-1">
                                 Display name or handle
@@ -2222,7 +2542,10 @@ export default function ReviewsPage() {
                     className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#fafafa] transition-colors text-[12px]"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <ChannelBrandBadge channelId={ev.channelId} />
+                      <ChannelBrandBadge
+                        channelId={ev.channelId}
+                        platform={allChannelsOrdered.find((c) => c.id === ev.channelId)?.platform}
+                      />
                       <div className="min-w-0">
                         <span className="font-medium text-[#111111] block truncate">
                           {ev.channelLabel}

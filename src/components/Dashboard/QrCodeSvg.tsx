@@ -1,7 +1,11 @@
 "use client";
 
 import React from "react";
-import { TrackingChannelId } from "@/lib/qrTracking";
+import {
+  channelPlatform,
+  type ChannelPlatform,
+  type TrackingChannelId,
+} from "@/lib/qrTracking";
 
 /**
  * Renders a crisp, deterministic 25x25 QR code SVG matrix with authentic
@@ -142,11 +146,18 @@ export function RealQrCodeSvg({
  */
 export function ChannelBrandBadge({
   channelId,
+  platform,
 }: {
   channelId: TrackingChannelId | "shield-intercept";
+  /** Pass for admin-added channels; built-ins infer it from their id. */
+  platform?: ChannelPlatform;
 }) {
-  switch (channelId) {
-    case "gmb":
+  const key =
+    channelId === "shield-intercept"
+      ? "shield-intercept"
+      : platform ?? channelPlatform({ id: channelId });
+  switch (key) {
+    case "google":
       return (
         <span
           aria-hidden="true"
@@ -225,13 +236,57 @@ export function ChannelBrandBadge({
           </svg>
         </span>
       );
-    default:
+    case "youtube":
+      return (
+        <span
+          aria-hidden="true"
+          className="w-8 h-8 rounded-[6px] bg-[#fef2f2] border border-[#fecaca] text-[#dc2626] inline-flex items-center justify-center shrink-0"
+        >
+          <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+            <path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81zM9.55 15.57V8.43L15.82 12l-6.27 3.57z" />
+          </svg>
+        </span>
+      );
+    case "x":
+      return (
+        <span
+          aria-hidden="true"
+          className="w-8 h-8 rounded-[6px] bg-[#111111] text-white inline-flex items-center justify-center shrink-0"
+        >
+          <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+            <path d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.66l-5.21-6.82-5.97 6.82H1.67l7.73-8.84L1.25 2.25h6.83l4.71 6.23 5.45-6.23zm-1.16 17.52h1.83L7.08 4.13H5.12l11.96 15.64z" />
+          </svg>
+        </span>
+      );
+    case "nextdoor":
+      return (
+        <span
+          aria-hidden="true"
+          className="w-8 h-8 rounded-[6px] bg-[#f0fdf4] border border-[#bbf7d0] text-[#15803d] text-[13px] font-bold inline-flex items-center justify-center shrink-0"
+        >
+          n
+        </span>
+      );
+    case "shield-intercept":
       return (
         <span
           aria-hidden="true"
           className="w-8 h-8 rounded-[6px] bg-[#fffbeb] border border-[#fde68a] text-[#92400e] text-[12px] font-bold inline-flex items-center justify-center shrink-0"
         >
           !
+        </span>
+      );
+    default:
+      // "other": a plain link glyph for any platform without a brand mark
+      return (
+        <span
+          aria-hidden="true"
+          className="w-8 h-8 rounded-[6px] bg-[#f3f4f6] border border-[#e5e7eb] text-[#5f6368] inline-flex items-center justify-center shrink-0"
+        >
+          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+          </svg>
         </span>
       );
   }
