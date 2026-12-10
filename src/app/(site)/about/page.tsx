@@ -28,81 +28,24 @@ import {
   summarizeStoreMetrics,
 } from "@/lib/locationStores";
 import { brandTitle } from "@/lib/seoTitle";
+import { withCmsMetadata } from "@/lib/cmsMetadata";
 import { JsonLd, buildBreadcrumbSchema } from "@/lib/schema";
 
 /**
  * Dynamic metadata generator for the About Us page.
- * Delivers full SEO, GEO signals (Philadelphia coordinates, postal code 19139),
- * OpenGraph 1200x630 featured image, and Twitter Summary Card.
+ * Reads SEO metadata strictly from Admin > Pages ("/about") and Admin > SEO (Global Settings).
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const page = await getCmsPage("/about");
-
-  const title =
-    page?.title ||
-    "About SmartFoneDoctor | Philadelphia's Top-Rated Device Repair Specialists";
-  const description =
-    page?.metaDesc ||
-    "Learn about SmartFoneDoctor: Philadelphia's trusted electronics repair center at 33 S 52nd St & Lancaster Ave. WISE-certified technicians, same-day repairs, 90-day warranty, and sustainable recycling.";
-  const canonicalUrl = page?.canonicalUrl || "https://smartfonedoctor.com/about";
-  const ogImage =
-    page?.featuredImage ||
-    "https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=1600&auto=format&fit=crop&q=85";
-
-  return {
-    title: brandTitle(title),
-    description,
-    keywords:
-      page?.keywords && page.keywords.length > 0
-        ? page.keywords
-        : [
-          "About SmartFoneDoctor",
-          "Phone repair Philadelphia",
-          "Cell phone repair West Philadelphia",
-          "Computer and MacBook repair Philly",
-          "PS5 HDMI port repair Philadelphia",
-          "WISE certified device technicians",
-          "Electronics repair 19139",
-          "Same day phone repair University City",
-        ],
+  return withCmsMetadata("about", {
+    title: brandTitle("About Us"),
     alternates: {
-      canonical: canonicalUrl,
-    },
-    openGraph: {
-      title,
-      description,
-      url: canonicalUrl,
-      siteName: "SmartFoneDoctor",
-      type: "website",
-      locale: "en_US",
-      images: [
-        {
-          url: ogImage,
-          width: 1200,
-          height: 630,
-          alt: title,
-        },
-      ],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description,
-      images: [ogImage],
-      site: "@smartfonedoctor",
-      creator: "@smartfonedoctor",
-    },
-    other: {
-      "geo.region": "US-PA",
-      "geo.placename": "Philadelphia",
-      "geo.position": "39.9575;-75.2263",
-      ICBM: "39.9575, -75.2263",
+      canonical: "/about",
     },
     robots: {
       index: true,
       follow: true,
     },
-  };
+  });
 }
 
 export default async function AboutPage() {

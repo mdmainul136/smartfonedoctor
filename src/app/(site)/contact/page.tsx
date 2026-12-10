@@ -13,6 +13,7 @@ import {
   Navigation,
 } from "lucide-react";
 import Footer from "@/components/layout/Footer";
+import CMSSectionRenderer from "@/components/site/CMSSectionRenderer";
 import { getCmsPage } from "@/actions/cmsPages";
 import { getAppSystemSettingsAction } from "@/actions/settings";
 import {
@@ -22,71 +23,27 @@ import {
   type StoreGoogleMetrics,
 } from "@/lib/locationStores";
 import { brandTitle } from "@/lib/seoTitle";
+import { withCmsMetadata } from "@/lib/cmsMetadata";
 import { JsonLd, buildBreadcrumbSchema } from "@/lib/schema";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const [page, sysRes, { branches }] = await Promise.all([
-    getCmsPage("/contact"),
-    getAppSystemSettingsAction(),
-    getLocationStores(),
-  ]);
-
-  const sys = sysRes.success ? sysRes.data : undefined;
-  const siteName = sys?.siteName || "SmartFoneDoctor";
-  const phone = sys?.supportPhone || branches[0]?.phone || "(215) 598-2090";
-
-  const title =
-    page?.title ||
-    `Contact ${siteName} | Phone & Computer Repair in Philadelphia, PA`;
-  const description =
-    page?.metaDesc ||
-    `Contact ${siteName} in Philadelphia. Call ${phone} or visit our active repair locations for same-day iPhone, MacBook, iPad, and console repair.`;
-  const canonicalUrl = page?.canonicalUrl || "https://smartfonedoctor.com/contact";
-
-  return {
-    title: brandTitle(title),
-    description,
-    keywords:
-      page?.keywords && page.keywords.length > 0
-        ? page.keywords
-        : [
-          `Contact ${siteName}`,
-          "Phone repair Philadelphia phone number",
-          `${siteName} Philadelphia address`,
-          "Cell phone repair near me Philadelphia",
-          "Book device repair Philadelphia",
-        ],
+  return withCmsMetadata("contact", {
+    title: brandTitle("Contact Us"),
     alternates: {
-      canonical: canonicalUrl,
-    },
-    openGraph: {
-      title,
-      description,
-      url: canonicalUrl,
-      siteName,
-      type: "website",
-      locale: "en_US",
-    },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description,
-    },
-    other: {
-      "geo.region": "US-PA",
-      "geo.placename": "Philadelphia",
+      canonical: "/contact",
     },
     robots: {
       index: true,
       follow: true,
     },
-  };
+  });
 }
 
 export default async function ContactPage() {
-  const [{ branches, mapStores }, liveMetrics, sysRes] = await Promise.all([
+  const [page, { branches, mapStores }, liveMetrics, sysRes] = await Promise.all([
+    getCmsPage("/contact"),
     getLocationStores(),
     getLiveStoreMetricsById(),
     getAppSystemSettingsAction(),
@@ -131,6 +88,7 @@ export default async function ContactPage() {
       <JsonLd data={breadcrumbSchema} />
       <JsonLd data={contactPageSchema} />
 
+      <CMSSectionRenderer slug="contact" initialPage={page}>
       <main className="flex-1">
         {/* Hero */}
         <section className="bg-slate-950 text-white py-16 md:py-20 border-b border-slate-800">
@@ -326,6 +284,7 @@ export default async function ContactPage() {
           </div>
         </section>
       </main>
+      </CMSSectionRenderer>
 
       <Footer />
     </div>
