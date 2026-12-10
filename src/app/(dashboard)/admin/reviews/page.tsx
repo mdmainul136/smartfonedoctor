@@ -94,12 +94,14 @@ const PLATFORM_URL: Record<Platform, string> = {
 function generateContextualReply(
   review: Review,
   storeAddress: string,
-  tone: ReplyTone
+  tone: ReplyTone,
+  storePhone?: string
 ): string {
   const first = review.reviewer.split(" ")[0];
+  const phoneText = storePhone?.trim() ? ` at ${storePhone}` : "";
 
   if (tone === "manager-recovery") {
-    return `Hi ${first}, I'm truly sorry your visit for your ${review.deviceService} took longer than quoted. That is not the standard we set at Smart Fone Doctor (${storeAddress}). Please call or text our store manager directly at (215) 598-2090—we'd like to issue a $20 courtesy refund and priority VIP service on any future visit.`;
+    return `Hi ${first}, I'm truly sorry your visit for your ${review.deviceService} took longer than quoted. That is not the standard we set at Smart Fone Doctor (${storeAddress}). Please call or text our store manager directly${phoneText}—we'd like to issue a $20 courtesy refund and priority VIP service on any future visit.`;
   }
 
   if (tone === "warranty-check") {
@@ -107,7 +109,7 @@ function generateContextualReply(
   }
 
   if (review.rating <= 2) {
-    return `Hi ${first}, we apologize that your ${review.deviceService} visit at ${storeAddress} didn't meet expectations. Every repair includes our 90-day warranty—please stop by or call (215) 598-2090 so our manager can make this right immediately.`;
+    return `Hi ${first}, we apologize that your ${review.deviceService} visit at ${storeAddress} didn't meet expectations. Every repair includes our 90-day warranty—please stop by or call${phoneText} so our manager can make this right immediately.`;
   }
 
   return `Thank you, ${first}! We're glad our technicians at Smart Fone Doctor (${storeAddress}) could complete your same-day ${review.deviceService} repair quickly. Remember all repairs include our 90-day warranty—see you next time in Philadelphia!`;
@@ -165,7 +167,7 @@ export default function ReviewsPage() {
   } = useQrTracking();
 
   const storeShortName = isAllStores
-    ? "All 3 Philly stores"
+    ? `All ${stores.length} Philly stores`
     : selectedStore.name.replace("SmartFoneDoctor - ", "");
 
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("inbox");
@@ -624,12 +626,15 @@ export default function ReviewsPage() {
       review.rating <= 2 ? "manager-recovery" : "seo-entity";
     setReplyingId(review.id);
     setReplyTone(defaultTone);
+    const storePhoneFor = (storeId: number) =>
+      stores.find((s) => s.id === storeId)?.phone || stores[0]?.phone;
     setDraft(
       review.reply?.text ??
         generateContextualReply(
           review,
           storeAddressFor(review.storeId),
-          defaultTone
+          defaultTone,
+          storePhoneFor(review.storeId)
         )
     );
     setCopied(false);
@@ -637,8 +642,15 @@ export default function ReviewsPage() {
 
   const handleToneChange = (review: Review, tone: ReplyTone) => {
     setReplyTone(tone);
+    const storePhone =
+      stores.find((s) => s.id === review.storeId)?.phone || stores[0]?.phone;
     setDraft(
-      generateContextualReply(review, storeAddressFor(review.storeId), tone)
+      generateContextualReply(
+        review,
+        storeAddressFor(review.storeId),
+        tone,
+        storePhone
+      )
     );
   };
 

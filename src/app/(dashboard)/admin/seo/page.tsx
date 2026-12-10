@@ -2022,7 +2022,7 @@ export default function SeoManagerPage() {
                             new Set(stores.map((s) => s.phone?.trim()).filter(Boolean))
                           ).join(" · ") ||
                           (settings.contactPhone || "").trim() ||
-                          "+1 (215) 598-2090"}
+                          "Not set"}
                     </span>
                     <span className="text-amber-600 font-medium">
                       ★ {schemaGmbMetrics.rating.toFixed(1)} ({schemaGmbMetrics.reviews.toLocaleString()} Google reviews)

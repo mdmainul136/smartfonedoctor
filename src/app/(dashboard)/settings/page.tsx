@@ -40,9 +40,9 @@ const EMPTY_STORE: Omit<StoreLocation, "id"> = {
   name: "",
   type: "Branch Location",
   address: "",
-  cityStateZip: "Philadelphia, PA",
-  phone: "+1 (215) 598-2090",
-  email: "contact@smartfonedoctor.com",
+  cityStateZip: "",
+  phone: "",
+  email: "",
   businessHours: "Mon - Sat: 10:00 AM - 7:00 PM",
   calendlyUrl: "",
   gmbUrl: "",
@@ -71,14 +71,15 @@ export default function SettingsPage() {
   const [editForm, setEditForm] = useState<StoreLocation | null>(null);
   const [newStore, setNewStore] = useState<Omit<StoreLocation, "id">>(EMPTY_STORE);
 
-  // App & AI Settings State
+  // App & AI Settings State (populated from PostgreSQL)
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [mediaFieldTarget, setMediaFieldTarget] = useState<"logoUrl" | "faviconUrl" | null>(null);
   const [systemSettings, setSystemSettings] = useState<AppSystemSettingsData>({
     id: "global_config",
-    siteName: "SmartFone Doctor",
-    supportEmail: "support@smartfonedoctor.com",
-    supportPhone: "+1 (215) 598-2090",
-    headquarters: "33 S 52nd St, Philadelphia, PA 19139",
+    siteName: "",
+    supportEmail: "",
+    supportPhone: "",
+    headquarters: "",
     currency: "USD",
     timezone: "America/New_York",
     defaultAiProvider: "gemini",
@@ -108,12 +109,24 @@ export default function SettingsPage() {
 
   // Load system settings on mount
   useEffect(() => {
-    getAppSystemSettingsAction().then((res) => {
-      if (res.success && res.data) {
-        setSystemSettings(res.data);
-      }
-    });
+    getAppSystemSettingsAction()
+      .then((res) => {
+        if (res.success && res.data) {
+          setSystemSettings(res.data);
+        }
+      })
+      .finally(() => setSettingsLoaded(true));
   }, []);
+
+  if (!settingsLoaded || isStoresLoading) {
+    return (
+      <div className="p-8 max-w-5xl mx-auto">
+        <div className="bg-white border border-gray-200 rounded-xl p-10 text-center text-sm text-gray-500">
+          Loading settings from database…
+        </div>
+      </div>
+    );
+  }
 
   // Sync editForm with currently active store unless user is actively editing
   const currentEditStore =
