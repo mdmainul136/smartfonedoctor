@@ -46,12 +46,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     new Set([issue.seo.focusKeyword, ...(issue.seo.keywords ?? [])].map((k) => k?.trim()).filter(Boolean) as string[])
   );
 
-  const ogTitle = issue.seo.title?.trim() || `${issue.title} | SmartFoneDoctor`;
+  const defaultCommonTitle = `${issue.title}${
+    /philadelphia|philly/i.test(issue.title) ? "" : " in Philadelphia"
+  } | SmartFoneDoctor`;
+  const resolvedTitle = issue.seo.title?.trim() || defaultCommonTitle;
+  const ogTitle = resolvedTitle;
   const ogDescription = issue.seo.description?.trim() || issue.leadText;
   const canonical = issue.seo.canonicalUrl?.trim() || `/common-issues/${category}/${slug}`;
 
   return {
-    title: brandTitle(issue.seo.title),
+    title: brandTitle(resolvedTitle),
     description: ogDescription,
     keywords,
     alternates: {

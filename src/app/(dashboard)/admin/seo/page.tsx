@@ -465,12 +465,22 @@ export default function SeoManagerPage() {
             name: "Where are your Philadelphia store locations?",
             acceptedAnswer: {
               "@type": "Answer",
-              text: "We have 3 Philadelphia branches: 33 S 52nd St (West Philly Flagship), 4016 Lancaster Ave (University City), and 4060 Lancaster Ave (Lancaster Express).",
+              text:
+                stores.length > 0
+                  ? `We have ${stores.length} Philadelphia branches: ${stores
+                      .map((s) => `${s.address} (${s.type || s.name})`)
+                      .join(", ")}.`
+                  : "We have 2 Philadelphia branches in West Philadelphia and University City.",
             },
           },
         ],
       };
     }
+
+    const primaryPhone =
+      (settings.contactPhone || "").trim() ||
+      stores[0]?.phone ||
+      "+1 (215) 598-2090";
 
     if (schemaType === "Service") {
       return {
@@ -480,7 +490,7 @@ export default function SeoManagerPage() {
         provider: {
           "@type": "LocalBusiness",
           name: settings.siteName || "SmartFoneDoctor",
-          telephone: "+1-215-598-2090",
+          telephone: primaryPhone,
           url: "https://smartfonedoctor.com",
         },
         areaServed: {
@@ -557,21 +567,22 @@ export default function SeoManagerPage() {
     }
 
     // All Stores: Consolidated Parent-Department Graph
+    const hqStore = stores[0];
     return {
       "@context": "https://schema.org",
       "@type": schemaType,
       name: settings.siteName || "SmartFoneDoctor",
       logo: logoAbsUrl,
       image: logoAbsUrl,
-      telephone: "+1-215-598-2090",
+      telephone: primaryPhone,
       url: "https://smartfonedoctor.com",
       priceRange: "$$",
       address: {
         "@type": "PostalAddress",
-        streetAddress: "33 S 52nd St, Fl 2nd",
+        streetAddress: hqStore?.address || "33 S 52nd St, Fl 2nd",
         addressLocality: "Philadelphia",
         addressRegion: "PA",
-        postalCode: "19139",
+        postalCode: hqStore?.cityStateZip?.match(/\d{5}/)?.[0] || "19139",
         addressCountry: "US",
       },
       geo: {
@@ -1954,7 +1965,9 @@ export default function SeoManagerPage() {
                   <div className="flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-[#009691]" />
                     <span className="text-xs font-semibold text-gray-900">
-                      {activeStoreObj ? activeStoreObj.name : "All 3 Philadelphia Locations"}
+                      {activeStoreObj
+                        ? activeStoreObj.name
+                        : `All ${stores.length || 2} Philadelphia Locations`}
                     </span>
                   </div>
                   {activeStoreObj && (
@@ -1975,15 +1988,26 @@ export default function SeoManagerPage() {
                     <span>
                       {activeStoreObj
                         ? `${activeStoreObj.address}, ${activeStoreObj.cityStateZip}`
-                        : "3 Stores across West Philadelphia & University City"}
+                        : `${stores.length || 2} Stores across West Philadelphia & University City`}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Clock className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-                    <span>{activeStoreObj ? activeStoreObj.businessHours : "Mon - Sat: 10:00 AM - 7:00 PM"}</span>
+                    <span>
+                      {activeStoreObj
+                        ? activeStoreObj.businessHours
+                        : stores[0]?.businessHours || "Mon - Sat: 10:00 AM - 7:00 PM"}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between pt-1 text-gray-500">
-                    <span>Phone: {activeStoreObj ? activeStoreObj.phone : "+1 (215) 598-2090"}</span>
+                    <span>
+                      Phone:{" "}
+                      {activeStoreObj
+                        ? activeStoreObj.phone
+                        : (settings.contactPhone || "").trim() ||
+                          stores[0]?.phone ||
+                          "+1 (215) 598-2090"}
+                    </span>
                     <span className="text-amber-600 font-medium">
                       ★ {schemaGmbMetrics.rating.toFixed(1)} ({schemaGmbMetrics.reviews.toLocaleString()} Google reviews)
                     </span>

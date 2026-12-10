@@ -86,6 +86,7 @@ export async function GET() {
       "Content-Type": "application/openapi+json; charset=utf-8",
       "Access-Control-Allow-Origin": "*",
       "Cache-Control": "public, max-age=3600",
+      "X-Robots-Tag": "noindex",
     },
   });
 }

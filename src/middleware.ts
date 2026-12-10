@@ -82,6 +82,25 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(`${targetPath}${search}`, getCanonicalOrigin(request)), 308);
   }
 
+  // Return 410 Gone for legacy WordPress endpoints so search engines drop them immediately
+  const lowerPath = pathname.toLowerCase();
+  if (
+    lowerPath === "/wp-json" ||
+    lowerPath.startsWith("/wp-json/") ||
+    lowerPath.startsWith("/wp-includes/") ||
+    lowerPath.startsWith("/wp-content/") ||
+    lowerPath.startsWith("/wp-admin") ||
+    lowerPath === "/xmlrpc.php"
+  ) {
+    return new NextResponse("410 Gone", {
+      status: 410,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "X-Robots-Tag": "noindex",
+      },
+    });
+  }
+
   const sessionToken = request.cookies.get(SESSION_COOKIE_NAME)?.value;
 
   const isProtectedRoute =

@@ -39,6 +39,10 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
       alternates: {
         canonical: "https://smartfonedoctor.com/schedule-repair",
       },
+      robots: {
+        index: false,
+        follow: true,
+      },
       ...buildSocialMetadata({
         title,
         description,
@@ -57,6 +61,10 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     description: defaultDesc,
     alternates: {
       canonical: "https://smartfonedoctor.com/schedule-repair",
+    },
+    robots: {
+      index: false,
+      follow: true,
     },
     ...buildSocialMetadata({
       title: defaultTitle,

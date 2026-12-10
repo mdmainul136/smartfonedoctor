@@ -270,6 +270,7 @@ export async function GET(req: NextRequest) {
         "Content-Type": "text/markdown; charset=utf-8",
         "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
         "Link": `<${BASE_URL}/llms.txt>; rel="describedby"`,
+        "X-Robots-Tag": "noindex",
       },
     });
   } catch (error) {

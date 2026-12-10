@@ -158,7 +158,15 @@ export function CategoryHub(props: CategoryHubProps) {
 
         <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-3">
           <Link
-            href={`/schedule-repair?device=${encodeURIComponent(d.name.replace(/ Repair$/, ""))}`}
+            href={`/schedule-repair?device=${encodeURIComponent(
+              data?.category ||
+                d.name
+                  .replace(/ Repair$/i, "")
+                  .toLowerCase()
+                  .replace(/[^a-z0-9]+/g, "-")
+                  .replace(/^-|-$/g, "")
+            )}`}
+            rel="nofollow"
             className="inline-flex items-center justify-center rounded-md bg-sfd-teal px-6 py-3 text-sm font-semibold text-white hover:bg-sfd-tealDark transition-colors"
           >
             Book Repair

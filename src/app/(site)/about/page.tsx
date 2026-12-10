@@ -20,7 +20,7 @@ import {
 import Footer from "@/components/layout/Footer";
 import AboutMap, { StorePoint } from "@/components/about/AboutMap";
 import CMSSectionRenderer from "@/components/site/CMSSectionRenderer";
-import { getStoreBranchesAction } from "@/actions/settings";
+import { getAppSystemSettingsAction, getStoreBranchesAction } from "@/actions/settings";
 import { getCmsPage } from "@/actions/cmsPages";
 import {
   getLiveStoreMetricsById,
@@ -106,40 +106,46 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AboutPage() {
-  const [page, branchesRes, liveMetrics] = await Promise.all([
+  const [page, branchesRes, liveMetrics, sysRes] = await Promise.all([
     getCmsPage("/about"),
     getStoreBranchesAction(),
     getLiveStoreMetricsById(),
+    getAppSystemSettingsAction(),
   ]);
 
   const { totalReviews, avgRating } = summarizeStoreMetrics(liveMetrics);
   const branches = branchesRes?.success && branchesRes.data ? branchesRes.data : [];
+  const supportPhone =
+    (sysRes.success ? sysRes.data?.supportPhone : "")?.trim() ||
+    branches[0]?.phone ||
+    "(215) 598-2090";
+  const supportPhoneHref = `tel:${supportPhone.replace(/[^+\d]/g, "")}`;
 
   const mappedStores: StorePoint[] | undefined =
     branches.length > 0
       ? branches.map((b, idx) => {
-          const storeId = typeof b.id === "number" ? b.id : idx + 1;
-          const m = liveMetrics[storeId] ?? STORE_GOOGLE_BASELINES[storeId] ?? STORE_GOOGLE_BASELINES[1];
-          return {
-            id: storeId,
-            name: b.name,
-            badge: idx === 0 ? "Flagship HQ" : undefined,
-            address: b.address,
-            cityStateZip: b.cityStateZip || "Philadelphia, PA 19139",
-            phone: b.phone,
-            rating: m.rating,
-            reviewsCount: m.reviewsCount,
-            category: "Cell phone store · Phone repair service",
-            hours: b.businessHours || "Mon - Sat: 10:00 AM - 7:00 PM",
-            lat: idx === 0 ? 39.9575 : idx === 1 ? 39.9628 : 39.9635,
-            lng: idx === 0 ? -75.2263 : idx === 1 ? -75.2045 : -75.2062,
-            gmbUrl:
-              (b.gmbUrl && !b.gmbUrl.includes("15243892090") ? b.gmbUrl : m.gmbUrl) ||
-              `https://maps.google.com/?q=${encodeURIComponent(
-                b.address + ", " + (b.cityStateZip || "Philadelphia, PA")
-              )}`,
-          };
-        })
+        const storeId = typeof b.id === "number" ? b.id : idx + 1;
+        const m = liveMetrics[storeId] ?? STORE_GOOGLE_BASELINES[storeId] ?? STORE_GOOGLE_BASELINES[1];
+        return {
+          id: storeId,
+          name: b.name,
+          badge: idx === 0 ? "Flagship HQ" : undefined,
+          address: b.address,
+          cityStateZip: b.cityStateZip || "Philadelphia, PA 19139",
+          phone: b.phone,
+          rating: m.rating,
+          reviewsCount: m.reviewsCount,
+          category: "Cell phone store · Phone repair service",
+          hours: b.businessHours || "Mon - Sat: 10:00 AM - 7:00 PM",
+          lat: idx === 0 ? 39.9575 : idx === 1 ? 39.9628 : 39.9635,
+          lng: idx === 0 ? -75.2263 : idx === 1 ? -75.2045 : -75.2062,
+          gmbUrl:
+            (b.gmbUrl && !b.gmbUrl.includes("15243892090") ? b.gmbUrl : m.gmbUrl) ||
+            `https://maps.google.com/?q=${encodeURIComponent(
+              b.address + ", " + (b.cityStateZip || "Philadelphia, PA")
+            )}`,
+        };
+      })
       : undefined;
 
   // ─── Rich Structured Data (Breadcrumb + Multi-Entity AboutPage + AEO Knowledge Graph) ───
@@ -188,7 +194,7 @@ export default async function AboutPage() {
           url: "https://smartfonedoctor.com",
           logo: "https://smartfonedoctor.com/logo-png.jpg",
           image: featuredImgUrl,
-          telephone: "+1-215-598-2090",
+          telephone: supportPhone,
           priceRange: "$$",
           address: {
             "@type": "PostalAddress",
@@ -530,11 +536,11 @@ export default async function AboutPage() {
                 <span>Schedule Repair</span>
               </Link>
               <a
-                href="tel:2155982090"
+                href={supportPhoneHref}
                 className="w-full sm:w-auto text-center px-5 py-3.5 rounded-full bg-neutral-800 hover:bg-neutral-700 text-white font-semibold text-xs transition border border-neutral-700 flex items-center justify-center gap-2"
               >
                 <Phone className="w-3.5 h-3.5" />
-                <span>(215) 598-2090</span>
+                <span>{supportPhone}</span>
               </a>
             </div>
           </div>

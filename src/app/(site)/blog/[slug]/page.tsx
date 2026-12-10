@@ -166,7 +166,7 @@ export default async function BlogPostPage({ params }: PageProps) {
         postalCode: "19139",
         addressCountry: "US",
       },
-      telephone: "+1-215-598-2090",
+      telephone: (await import("@/actions/settings").then((m) => m.getAppSystemSettingsAction()).then((r) => r.success ? r.data?.supportPhone : undefined).catch(() => undefined)) || "+1-215-598-2090",
     },
     keywords: article.tags.join(", "),
     articleSection: article.categoryName,
