@@ -44,9 +44,7 @@ export async function seedTaxonomies() {
   for (const entry of entries) {
     await prisma.taxonomyStore.upsert({
       where: { id: entry.id },
-      update: {
-        data: entry.data as unknown as Prisma.InputJsonValue,
-      },
+      update: {},
       create: {
         id: entry.id,
         data: entry.data as unknown as Prisma.InputJsonValue,

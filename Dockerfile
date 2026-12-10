@@ -62,4 +62,4 @@ USER nextjs
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "npx prisma db push --skip-generate && (npx tsx prisma/seed.ts || echo 'Seed skipped or finished') && npm start"]
+CMD ["sh", "-c", "npx prisma db push --skip-generate && npm start"]

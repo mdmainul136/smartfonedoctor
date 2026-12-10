@@ -85,6 +85,18 @@ async function main() {
         process.exit(1);
     }
   } else {
+    const force = args.includes("--force");
+    if (!force) {
+      const [branchCount, pageCount, userCount] = await Promise.all([
+        prisma.storeBranch.count(),
+        prisma.cmsPage.count(),
+        prisma.adminUser.count(),
+      ]);
+      if (branchCount > 0 || pageCount > 0 || userCount > 0) {
+        console.log("⏭️  Database already initialized — skipping auto-seed (pass --force to override).");
+        return;
+      }
+    }
     console.log("📦 Running full database initialization sequence...\n");
     // 1. Core device & repair taxonomy models
     await seedTaxonomies();

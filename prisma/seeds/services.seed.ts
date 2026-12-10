@@ -74,7 +74,7 @@ export async function seedServicesAndLocations() {
   for (const loc of LOCATIONS) {
     await prisma.locations.upsert({
       where: { store_code: loc.store_code },
-      update: loc,
+      update: {},
       create: loc,
     });
     console.log(`  ✓ Synced location: ${loc.name} (${loc.store_code})`);

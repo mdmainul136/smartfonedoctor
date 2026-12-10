@@ -8,10 +8,7 @@ export async function seedNavigation() {
 
   await prisma.navMenu.upsert({
     where: { id: "default_header_menu" },
-    update: {
-      name: "Main Navigation",
-      config: DEFAULT_NAV_MENU as unknown as Prisma.InputJsonValue,
-    },
+    update: {},
     create: {
       id: "default_header_menu",
       name: "Main Navigation",

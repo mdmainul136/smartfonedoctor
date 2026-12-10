@@ -47,18 +47,17 @@ export const INITIAL_STORE_BRANCHES = [
 export async function seedSettings() {
   console.log("🌱 [Seeder] Seeding Store Branches & Global App Settings...");
 
-  // 1. Seed Store Branches (create-only if missing so admin edits persist)
-  for (const branch of INITIAL_STORE_BRANCHES) {
-    const existing = await prisma.storeBranch.findFirst({
-      where: { name: branch.name },
-    });
-
-    if (!existing) {
+  // 1. Seed Store Branches ONLY on a fresh empty table (never recreate deleted branches)
+  const branchCount = await prisma.storeBranch.count();
+  if (branchCount === 0) {
+    for (const branch of INITIAL_STORE_BRANCHES) {
       await prisma.storeBranch.create({
         data: branch,
       });
       console.log(`   ➕ Created Store Branch: "${branch.name}" [${branch.type}]`);
     }
+  } else {
+    console.log(`   ✓ Store Branches already configured (${branchCount} rows) — skipping seed.`);
   }
 
   // 2. Seed Global App & AI Settings (never overwrite saved admin config)

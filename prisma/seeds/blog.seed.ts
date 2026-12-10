@@ -23,7 +23,7 @@ export async function seedBlog() {
 
     await prisma.blogPost.upsert({
       where: { slug: art.slug },
-      update: data,
+      update: {},
       create: {
         id: art.id,
         ...data,

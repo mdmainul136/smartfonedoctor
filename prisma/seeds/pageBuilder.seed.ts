@@ -122,14 +122,7 @@ export async function seedPageBuilder() {
   for (const tpl of PRESET_TEMPLATES) {
     await prisma.pageBuilderTemplate.upsert({
       where: { id: tpl.id },
-      update: {
-        name: tpl.name,
-        category: tpl.category,
-        description: tpl.description,
-        thumbnailUrl: tpl.thumbnailUrl,
-        content: tpl.content as unknown as Prisma.InputJsonValue,
-        isPreset: tpl.isPreset,
-      },
+      update: {},
       create: {
         id: tpl.id,
         name: tpl.name,
@@ -147,12 +140,7 @@ export async function seedPageBuilder() {
   for (const gb of GLOBAL_BLOCKS) {
     await prisma.pageBuilderGlobalBlock.upsert({
       where: { identifier: gb.identifier },
-      update: {
-        name: gb.name,
-        category: gb.category,
-        blockType: gb.blockType,
-        content: gb.content as unknown as Prisma.InputJsonValue,
-      },
+      update: {},
       create: {
         id: gb.id,
         name: gb.name,
