@@ -395,18 +395,16 @@ export default async function AboutPage() {
                 </p>
 
                 <div className="space-y-2 text-xs text-neutral-600 bg-neutral-50 rounded-xl p-4 border border-neutral-200/70">
-                  <div className="flex items-start gap-2">
-                    <span className="font-bold text-neutral-900 shrink-0">Flagship:</span>
-                    <span>33 S 52nd St, Philadelphia, PA 19139 (Market-Frankford Line)</span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <span className="font-bold text-neutral-900 shrink-0">Tech Hub:</span>
-                    <span>4016 Lancaster Ave, Philadelphia, PA 19104 (Near Penn &amp; Drexel)</span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <span className="font-bold text-neutral-900 shrink-0">Express:</span>
-                    <span>4060 Lancaster Ave, Philadelphia, PA 19104 (Walk-in Bench)</span>
-                  </div>
+                  {branches.map((b) => (
+                    <div key={b.id} className="flex items-start gap-2">
+                      <span className="font-bold text-neutral-900 shrink-0">
+                        {b.type || b.name}:
+                      </span>
+                      <span>
+                        {b.address}, {b.cityStateZip}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </div>
 
