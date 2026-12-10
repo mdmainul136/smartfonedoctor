@@ -22,6 +22,7 @@ import AboutMap, { StorePoint } from "@/components/about/AboutMap";
 import CMSSectionRenderer from "@/components/site/CMSSectionRenderer";
 import { getAppSystemSettingsAction, getStoreBranchesAction } from "@/actions/settings";
 import { getCmsPage } from "@/actions/cmsPages";
+import prisma from "@/lib/prisma";
 import {
   getLiveStoreMetricsById,
   STORE_GOOGLE_BASELINES,
@@ -49,20 +50,27 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AboutPage() {
-  const [page, branchesRes, liveMetrics, sysRes] = await Promise.all([
+  const [page, branchesRes, liveMetrics, sysRes, seoSettings] = await Promise.all([
     getCmsPage("/about"),
     getStoreBranchesAction(),
     getLiveStoreMetricsById(),
     getAppSystemSettingsAction(),
+    prisma.siteSeoSettings
+      .findUnique({ where: { id: "global_seo_settings" } })
+      .catch(() => null),
   ]);
 
   const { totalReviews, avgRating } = summarizeStoreMetrics(liveMetrics);
   const branches = branchesRes?.success && branchesRes.data ? branchesRes.data : [];
+  const siteName =
+    (sysRes.success ? sysRes.data?.siteName : "")?.trim() ||
+    seoSettings?.siteName?.trim() ||
+    "SmartFoneDoctor";
   const supportPhone =
     (sysRes.success ? sysRes.data?.supportPhone : "")?.trim() ||
     branches[0]?.phone ||
-    "(215) 598-2090";
-  const supportPhoneHref = `tel:${supportPhone.replace(/[^+\d]/g, "")}`;
+    "";
+  const supportPhoneHref = supportPhone ? `tel:${supportPhone.replace(/[^+\d]/g, "")}` : "#";
 
   const mappedStores: StorePoint[] | undefined =
     branches.length > 0
@@ -98,14 +106,35 @@ export default async function AboutPage() {
   ]);
 
   const featuredImgUrl =
-    page?.featuredImage ||
-    "https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=1600&auto=format&fit=crop&q=85";
+    page?.featuredImage?.trim() ||
+    seoSettings?.defaultOgImage?.trim() ||
+    "/logo-png.jpg";
+  const logoUrl =
+    seoSettings?.logoUrl?.trim() ||
+    "/logo-png.jpg";
 
+  const primaryBranch = branches[0];
   const primaryStore = mappedStores?.[0] || {
-    address: "33 S 52nd St, Fl 2nd",
+    address: primaryBranch?.address || seoSettings?.streetAddress || "",
+    cityStateZip: primaryBranch?.cityStateZip || seoSettings?.cityStateZip || "",
     lat: 39.9575,
     lng: -75.2263,
   };
+
+  const sameAsLinks = Array.from(
+    new Set(
+      [
+        ...(mappedStores?.map((s) => s.gmbUrl) ?? []),
+        seoSettings?.gmbUrl,
+        seoSettings?.facebookUrl,
+        seoSettings?.instagramUrl,
+        seoSettings?.youtubeUrl,
+        seoSettings?.linkedinUrl,
+      ]
+        .map((u) => u?.trim())
+        .filter((u): u is string => Boolean(u))
+    )
+  );
 
   const aboutPageSchema = {
     "@context": "https://schema.org",
@@ -114,15 +143,16 @@ export default async function AboutPage() {
         "@type": "AboutPage",
         "@id": "https://smartfonedoctor.com/about#webpage",
         url: "https://smartfonedoctor.com/about",
-        name: page?.title || "About SmartFoneDoctor | Philadelphia's Top-Rated Device Repair Specialists",
+        name: page?.title?.trim() || seoSettings?.defaultMetaTitle?.trim() || `About ${siteName}`,
         description:
-          page?.metaDesc ||
-          "Learn about SmartFoneDoctor: Philadelphia's leading electronics repair center, specializing in same-day smartphone, laptop, tablet, and game console repairs backed by a 90-day warranty.",
+          page?.metaDesc?.trim() ||
+          seoSettings?.defaultMetaDescription?.trim() ||
+          "",
         inLanguage: "en-US",
         isPartOf: {
           "@type": "WebSite",
           "@id": "https://smartfonedoctor.com/#website",
-          name: "SmartFoneDoctor",
+          name: siteName,
           url: "https://smartfonedoctor.com",
         },
         primaryImageOfPage: {
@@ -132,19 +162,21 @@ export default async function AboutPage() {
         mainEntity: {
           "@type": ["LocalBusiness", "ElectronicsStore"],
           "@id": "https://smartfonedoctor.com/#localbusiness",
-          name: "SmartFoneDoctor",
-          alternateName: ["Smart Fone Doctor", "SmartFone Doctor Philadelphia"],
+          name: siteName,
           url: "https://smartfonedoctor.com",
-          logo: "https://smartfonedoctor.com/logo-png.jpg",
+          logo: logoUrl,
           image: featuredImgUrl,
-          telephone: supportPhone,
+          ...(supportPhone ? { telephone: supportPhone } : {}),
           priceRange: "$$",
           address: {
             "@type": "PostalAddress",
             streetAddress: primaryStore.address,
             addressLocality: "Philadelphia",
             addressRegion: "PA",
-            postalCode: "19139",
+            postalCode:
+              primaryBranch?.cityStateZip?.match(/\d{5}/)?.[0] ||
+              seoSettings?.cityStateZip?.match(/\d{5}/)?.[0] ||
+              "",
             addressCountry: "US",
           },
           geo: {
@@ -158,22 +190,7 @@ export default async function AboutPage() {
             { "@type": "AdministrativeArea", name: "University City" },
             { "@type": "AdministrativeArea", name: "Center City Philadelphia" },
           ],
-          knowsAbout: [
-            "iPhone Screen and OLED Replacement",
-            "Samsung Galaxy AMOLED Repair",
-            "MacBook Logic Board Micro-Soldering Diagnostics",
-            "PlayStation 5 HDMI 2.1 Port Replacement",
-            "Nintendo Switch USB-C and Charging Port Repair",
-            "Ultrasonic Liquid Damage Decontamination",
-            "WISE Certified Electronics Repair Protocols",
-            "Sustainable Electronics Recycling and E-Waste Prevention",
-          ],
-          sameAs: [
-            "https://share.google/gTlyWLewR88ToAdJQ",
-            "https://maps.google.com/?q=33+S+52nd+St,+Philadelphia,+PA+19139",
-            "https://www.facebook.com/smartfonedoctor",
-            "https://www.yelp.com/biz/smart-fone-doctor-philadelphia",
-          ],
+          sameAs: sameAsLinks,
         },
       },
     ],
@@ -235,15 +252,17 @@ export default async function AboutPage() {
               </div>
 
               <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white leading-tight">
-                SmartFoneDoctor
+                {page?.name?.trim() || siteName}
               </h1>
 
               <div className="text-base sm:text-lg font-semibold text-neutral-200 tracking-wide">
-                So Much More Than Cell Phone Repair
+                {page?.heroSubtitle?.trim() || "So Much More Than Cell Phone Repair"}
               </div>
 
               <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed font-normal max-w-xl">
-                SmartFoneDoctor provides expert hardware diagnostics and precision repairs for smartphones, MacBooks, tablets, and gaming consoles—backed by verified local technicians you can trust. Our mission combines honest craftsmanship, right-to-repair sustainability, and dedicated community service.
+                {page?.metaDesc?.trim() ||
+                  seoSettings?.defaultMetaDescription?.trim() ||
+                  `${siteName} provides expert hardware diagnostics and precision repairs for smartphones, MacBooks, tablets, and gaming consoles—backed by verified local technicians you can trust.`}
               </p>
 
               {/* Action Buttons */}
