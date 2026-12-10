@@ -43,54 +43,22 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-const CATEGORIES = [
-  {
-    id: "smartphone",
-    name: "Smartphone Repair",
-    desc: "iPhone, Samsung Galaxy, Google Pixel & Motorola",
-    icon: Smartphone,
-    url: "/repairs/smartphone/iphone-16-pro",
-    badge: "Most Popular",
-    color: "from-teal-600 to-emerald-700",
-  },
-  {
-    id: "tablet",
-    name: "Tablet & iPad Repair",
-    desc: "iPad Pro, iPad Air, Galaxy Tab & Surface Pro",
-    icon: Tablet,
-    url: "/repairs/tablet/ipad-pro-12-9",
-    badge: "Same-Day Glass",
-    color: "from-blue-600 to-indigo-700",
-  },
-  {
-    id: "computer",
-    name: "Computer & Mac Repair",
-    desc: "MacBook Pro, MacBook Air, iMac, Dell XPS & ThinkPad",
-    icon: Laptop,
-    url: "/repairs/computer/macbook-pro",
-    badge: "Chip-Level",
-    color: "from-purple-600 to-indigo-800",
-  },
-  {
-    id: "console",
-    name: "Game Console Repair",
-    desc: "PS5, PS4 Pro, Xbox Series X & Nintendo Switch",
-    icon: Gamepad2,
-    url: "/repairs/console/playstation-5",
-    badge: "HDMI & Liquid Metal",
-    color: "from-amber-600 to-orange-700",
-  },
-];
+const CATEGORY_META = [
+  { id: "smartphone", name: "Smartphone Repair", icon: Smartphone },
+  { id: "tablet", name: "Tablet & iPad Repair", icon: Tablet },
+  { id: "computer", name: "Computer & Mac Repair", icon: Laptop },
+  { id: "console", name: "Game Console Repair", icon: Gamepad2 },
+] as const;
 
 export default async function RepairsHubPage() {
   const cmsPage = await getCmsPage("repairs");
-  const [issuesRes, blogsRes, branchesRes, liveMetrics] = await Promise.all([
+  const [issuesRes, blogsRes, branchesRes, liveMetrics, catalog] = await Promise.all([
     getTaxonomyAction<ServiceIssueTaxonomy>("issues"),
     getBlogPostsAction(),
     getStoreBranchesAction(),
     getLiveStoreMetricsById(),
+    getRepairCatalog(),
   ]);
-  const { totalReviews, avgRating } = summarizeStoreMetrics(liveMetrics);
 
   const activeStores =
     branchesRes.success && branchesRes.data && branchesRes.data.length > 0
@@ -112,7 +80,25 @@ export default async function RepairsHubPage() {
         }))
       : STORES;
 
-  const catalog = await getRepairCatalog();
+  const activeMetrics = Object.fromEntries(
+    activeStores
+      .map((s) => [s.id, liveMetrics[s.id]] as const)
+      .filter(([, m]) => Boolean(m))
+  );
+  const { totalReviews, avgRating } = summarizeStoreMetrics(
+    Object.keys(activeMetrics).length > 0 ? activeMetrics : liveMetrics
+  );
+
+  const CATEGORIES = CATEGORY_META.map((cat) => {
+    const catDevices = catalog.devices.filter((d) => d.category === cat.id);
+    const brands = Array.from(new Set(catDevices.map((d) => d.brand))).slice(0, 4);
+    return {
+      ...cat,
+      desc: brands.length > 0 ? `${brands.join(", ")} & more` : "All major models",
+      url: `/repairs/${cat.id}`,
+      badge: `${catDevices.length} Models`,
+    };
+  });
 
   // Devices come from the repair catalog (Admin > Device Models), so every card
   // links to a real device page.
