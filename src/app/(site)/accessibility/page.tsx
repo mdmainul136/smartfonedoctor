@@ -7,16 +7,11 @@ import CMSSectionRenderer from "@/components/site/CMSSectionRenderer";
 import { getCmsPage } from "@/actions/cmsPages";
 import { withCmsMetadata } from "@/lib/cmsMetadata";
 
-// Coded defaults; title, description and canonical can be changed in Admin > Pages > SEO.
-const baseMetadata: Metadata = {
-  title: brandTitle("Accessibility Statement | SmartFoneDoctor"),
-  description:
-    "SmartFoneDoctor is committed to digital accessibility and providing a website that is usable for all people, including those with disabilities.",
-  keywords: ["Accessibility Statement", "SmartFoneDoctor Accessibility", "WCAG 2.1 AAA"],
-};
-
 export async function generateMetadata(): Promise<Metadata> {
-  return withCmsMetadata("accessibility", baseMetadata);
+  return withCmsMetadata("accessibility", {
+    title: brandTitle("Accessibility Statement"),
+    alternates: { canonical: "/accessibility" },
+  });
 }
 
 export default async function AccessibilityStatementPage() {

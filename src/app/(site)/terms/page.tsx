@@ -7,21 +7,11 @@ import CMSSectionRenderer from "@/components/site/CMSSectionRenderer";
 import { getCmsPage } from "@/actions/cmsPages";
 import { withCmsMetadata } from "@/lib/cmsMetadata";
 
-// Coded defaults; title, description and canonical can be changed in Admin > Pages > SEO.
-const baseMetadata: Metadata = {
-  title: brandTitle("Terms of Use | SmartFoneDoctor"),
-  description:
-    "Review the Terms of Use governing your access to and use of SmartFoneDoctor's website, diagnostic estimates, and device repair services.",
-  keywords: [
-    "Terms of Use",
-    "SmartFoneDoctor Terms",
-    "Repair Service Agreement",
-    "Warranty Terms Philadelphia",
-  ],
-};
-
 export async function generateMetadata(): Promise<Metadata> {
-  return withCmsMetadata("terms", baseMetadata);
+  return withCmsMetadata("terms", {
+    title: brandTitle("Terms of Use"),
+    alternates: { canonical: "/terms" },
+  });
 }
 
 export default async function TermsOfUsePage() {

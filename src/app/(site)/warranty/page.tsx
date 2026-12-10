@@ -7,16 +7,11 @@ import { brandTitle } from "@/lib/seoTitle";
 import { WarrantySection } from "@/components/site/WarrantySection";
 import { withCmsMetadata } from "@/lib/cmsMetadata";
 
-// Coded defaults; title, description and canonical can be changed in Admin > Pages > SEO.
-const baseMetadata: Metadata = {
-  title: brandTitle("90-Day Repair Warranty | SmartFoneDoctor"),
-  description:
-    "Every SmartFoneDoctor repair includes a 90-day warranty on parts and labor, plus a 6-month HDMI warranty. See what's covered and how to file a claim.",
-  alternates: { canonical: "/warranty" },
-};
-
 export async function generateMetadata(): Promise<Metadata> {
-  return withCmsMetadata("warranty", baseMetadata);
+  return withCmsMetadata("warranty", {
+    title: brandTitle("90-Day Repair Warranty"),
+    alternates: { canonical: "/warranty" },
+  });
 }
 
 export default async function WarrantyPage() {
