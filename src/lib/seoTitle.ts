@@ -9,5 +9,9 @@ const BRAND_RE = /smart\s*fone\s*doctor/i;
  */
 export function brandTitle(title: string | null | undefined): Metadata["title"] {
   if (!title) return undefined;
-  return BRAND_RE.test(title) ? { absolute: title } : title;
+  // Collapse accidental duplicate trailing brand names (e.g. "SmartFoneDoctor · SmartFoneDoctor")
+  const cleaned = title
+    .replace(/(\s*[|·\-–—]\s*smart\s*fone\s*doctor){2,}$/i, " · SmartFoneDoctor")
+    .trim();
+  return BRAND_RE.test(cleaned) ? { absolute: cleaned } : cleaned;
 }

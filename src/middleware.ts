@@ -111,6 +111,16 @@ export async function middleware(request: NextRequest) {
     const norm = normalizePath(pathname);
     const match = rules.get(norm);
     if (match) {
+      if (match.statusCode === 410) {
+        return new NextResponse("410 Gone", {
+          status: 410,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "X-Robots-Tag": "noindex",
+          },
+        });
+      }
+
       const rawTarget = match.targetUrl.trim();
       const isAbsolute = /^https?:\/\//i.test(rawTarget);
       const targetDest = isAbsolute

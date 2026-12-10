@@ -8,20 +8,15 @@ import { getLocationStores } from "@/lib/locationStores";
 import prisma from "@/lib/prisma";
 import { normalizeTwitterHandle } from "@/lib/siteBrand";
 
-const OPTIMIZED_HOME_TITLE =
+const DEFAULT_HOME_TITLE =
   "Phone & Electronics Repair in Philadelphia | SmartFoneDoctor";
-const OPTIMIZED_HOME_DESC =
+const DEFAULT_HOME_DESC =
   "Fast phone & electronics repair in Philadelphia for iPhone, iPad, MacBook & consoles. 30-min screen & battery repair with warranty.";
-const LEGACY_HOME_TITLES = new Set([
-  "Fast & Reliable Phone & Electronics Repair in Philadelphia",
-  "SmartFoneDoctor | Fast & Reliable Phone & Electronics Repair in Philadelphia",
-]);
-const LEGACY_HOME_DESC =
-  "Philadelphia's top-rated cell phone, iPhone, iPad, MacBook, and console repair shop. 30-minute screen and battery service with warranty.";
 
 /**
  * Dynamic metadata generator for the Homepage.
- * Pulls current Title, Meta Description, OpenGraph, Canonical, and Schema metadata.
+ * Strictly DB-driven from Admin > Pages ("/") and Admin > SEO (Global Settings),
+ * falling back to safe defaults only when DB fields are empty.
  */
 export async function generateMetadata(): Promise<Metadata> {
   const [page, seoSettings] = await Promise.all([
@@ -29,20 +24,26 @@ export async function generateMetadata(): Promise<Metadata> {
     prisma.siteSeoSettings
       .findUnique({
         where: { id: "global_seo_settings" },
-        select: { twitterHandle: true, defaultOgImage: true, siteName: true },
+        select: {
+          twitterHandle: true,
+          defaultOgImage: true,
+          siteName: true,
+          defaultMetaTitle: true,
+          defaultMetaDescription: true,
+        },
       })
       .catch(() => null),
   ]);
 
-  const rawTitle = page?.title?.trim() || "";
   const title =
-    !rawTitle || LEGACY_HOME_TITLES.has(rawTitle) ? OPTIMIZED_HOME_TITLE : rawTitle;
-  const rawDesc = page?.metaDesc?.trim() || "";
+    page?.title?.trim() ||
+    seoSettings?.defaultMetaTitle?.trim() ||
+    DEFAULT_HOME_TITLE;
   const description =
-    !rawDesc || rawDesc === LEGACY_HOME_DESC
-      ? OPTIMIZED_HOME_DESC
-      : rawDesc;
-  const canonicalUrl = page?.canonicalUrl || "https://smartfonedoctor.com/";
+    page?.metaDesc?.trim() ||
+    seoSettings?.defaultMetaDescription?.trim() ||
+    DEFAULT_HOME_DESC;
+  const canonicalUrl = page?.canonicalUrl?.trim() || "https://smartfonedoctor.com/";
   const ogImage =
     page?.featuredImage?.trim() ||
     seoSettings?.defaultOgImage?.trim() ||

@@ -124,6 +124,7 @@ export default async function CustomPageRoute({ params }: PageProps) {
             data: { hitCount: { increment: 1 } },
           })
           .catch(() => {});
+        if (redirectRule.statusCode === 410) notFound();
         // 301/308 rules are permanent (search engines move the ranking); 302/307 are temporary.
         if (redirectRule.statusCode === 301 || redirectRule.statusCode === 308) permanentRedirect(redirectRule.targetUrl);
         redirect(redirectRule.targetUrl);

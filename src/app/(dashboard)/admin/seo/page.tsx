@@ -353,10 +353,11 @@ export default function SeoManagerPage() {
   };
 
   const handleAddRedirect = async () => {
-    if (!newSource.trim() || !newTarget.trim()) return;
+    const resolvedTarget = newCode === 410 ? (newTarget.trim() || "410 Gone") : newTarget.trim();
+    if (!newSource.trim() || !resolvedTarget) return;
     const res = await upsertUrlRedirectAction({
       sourceUrl: newSource,
-      targetUrl: newTarget,
+      targetUrl: resolvedTarget,
       statusCode: newCode,
       notes: newNotes,
     });
@@ -1278,6 +1279,7 @@ export default function SeoManagerPage() {
                   >
                     <option value={301}>301 Permanent</option>
                     <option value={302}>302 Temporary</option>
+                    <option value={410}>410 Gone (Removed)</option>
                   </select>
                 </div>
                 <div className="sm:col-span-2">

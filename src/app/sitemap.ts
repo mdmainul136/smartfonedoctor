@@ -91,6 +91,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       add(`/locations/areas/${toNeighborhoodSlug(hood.name)}`, 0.8, "weekly", hood.updatedAt);
     }
     add("/about", 0.6, "monthly");
+    add("/contact", 0.7, "monthly");
 
     // 2. Published CMS pages (incl. category hubs and legal pages); not templates.
     const pages = await prisma.cmsPage.findMany({

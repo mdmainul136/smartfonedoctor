@@ -1369,10 +1369,10 @@ export function buildPSeoPageData(
     : baseCanonicalUrl;
 
   const answerCapsule = callForQuote
-    ? `SmartFoneDoctor repairs the ${device.name} ${issue.shortName.toLowerCase()} in Philadelphia with a typical turnaround of ${issue.turnaroundDisplay}. Call (215) 598-2090 or walk in for an instant part-and-labor quote—every repair includes our warranty at 33 S 52nd St, 4016 Lancaster Ave, and 4060 Lancaster Ave.`
+    ? `SmartFoneDoctor repairs the ${device.name} ${issue.shortName.toLowerCase()} in Philadelphia with a typical turnaround of ${issue.turnaroundDisplay}. Call (215) 598-2090 or walk in for an instant part-and-labor quote—every repair includes our warranty at 33 S 52nd St and 4016 Lancaster Ave.`
     : `SmartFoneDoctor repairs the ${device.name} ${issue.shortName.toLowerCase()} in Philadelphia starting at $${aftermarketPrice}${
         tiers.length > 1 ? ` (up to $${oemPrice} Original OEM tier)` : ""
-      } with a typical turnaround of ${issue.turnaroundDisplay}. Every repair includes our written warranty with walk-in service Mon–Sat 10:00 AM–7:00 PM at 33 S 52nd St, 4016 Lancaster Ave, and 4060 Lancaster Ave.`;
+      } with a typical turnaround of ${issue.turnaroundDisplay}. Every repair includes our written warranty with walk-in service Mon–Sat 10:00 AM–7:00 PM at 33 S 52nd St and 4016 Lancaster Ave.`;
 
   // Schemas
   const breadcrumb = {

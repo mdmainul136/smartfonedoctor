@@ -78,7 +78,8 @@ export async function GET() {
     let md = `# ${siteName}\n\n`;
 
     // 2. Blockquote summary
-    md += `> Philadelphia's certified electronic device, smartphone, and gaming console repair laboratory. Certified technicians, OEM-grade parts, same-day 25–45 min turnaround, and comprehensive 90-day warranties across 3 West Philadelphia locations.\n\n`;
+    const activeStoreCount = locations.length > 0 ? locations.length : 2;
+    md += `> Philadelphia's certified electronic device, smartphone, and gaming console repair laboratory. Certified technicians, OEM-grade parts, same-day 25–45 min turnaround, and comprehensive 90-day warranties across ${activeStoreCount} West Philadelphia locations.\n\n`;
 
     // 3. Brand intro / Admin custom summary
     if (settings?.llmsCustomSummary?.trim()) {
