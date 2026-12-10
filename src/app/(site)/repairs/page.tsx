@@ -34,23 +34,13 @@ import { getLiveStoreMetricsById, summarizeStoreMetrics } from "@/lib/locationSt
 import type { DeviceModelTaxonomy, ServiceIssueTaxonomy } from "@/lib/taxonomy";
 import { withCmsMetadata } from "@/lib/cmsMetadata";
 
-// Coded defaults; title, description and canonical can be changed in Admin > Pages > SEO.
-const baseMetadata: Metadata = {
-  title: brandTitle("Professional Device Repair in Philadelphia | Same-Day Service | SmartFoneDoctor"),
-  description:
-    "Expert walk-in repair services for iPhones, Samsung Galaxy, iPads, MacBooks, and Game Consoles in Philadelphia. 30-min screen replacements, battery repairs, and 90-day warranty.",
-  keywords: [
-    "Phone repair Philadelphia",
-    "iPhone repair 19139",
-    "iPad screen replacement",
-    "PS5 HDMI port repair",
-    "MacBook repair Philly",
-    "Same day device repair",
-  ],
-};
-
 export async function generateMetadata(): Promise<Metadata> {
-  return withCmsMetadata("repairs", baseMetadata);
+  return withCmsMetadata("repairs", {
+    title: brandTitle("Repair Services"),
+    alternates: {
+      canonical: "/repairs",
+    },
+  });
 }
 
 const CATEGORIES = [
