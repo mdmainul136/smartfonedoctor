@@ -1,59 +1,25 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { getGeoStoreByCode, toNeighborhoodSlug } from "@/lib/geoPages";
+import { toNeighborhoodSlug } from "@/lib/geoPages";
 import { matchesExcludedPath, parsePathList } from "@/lib/seoCrawlerConfig";
+import { getRepairCatalog } from "@/lib/repairCatalog";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://smartfonedoctor.com";
 
-const CORE_SERVICES = [
-  {
-    name: "All Repair Services",
-    path: "/repairs",
-    suffix: ".md",
-    desc: "Every device category we fix, with brands, models and repair prices.",
-  },
-  {
-    name: "iPhone Screen & Battery Repair",
-    path: "/repairs/smartphone/iphone-repair",
-    suffix: "",
-    desc: "Screen swaps in 25–45 mins ($129–$299) and battery health restorations ($69–$99).",
-  },
-  {
-    name: "Samsung Galaxy & Android Repair",
-    path: "/repairs/smartphone/samsung-repair",
-    suffix: "",
-    desc: "Curved AMOLED screen replacements, back glass laser separation, and USB-C port soldering.",
-  },
-  {
-    name: "iPad & Tablet Hardware Services",
-    path: "/repairs/tablet/ipad-repair",
-    suffix: "",
-    desc: "Digitizer and LCD glass separation, charging port repairs, and battery replacements.",
-  },
-  {
-    name: "MacBook & Laptop Bench Procedures",
-    path: "/repairs/computer/macbook-repair",
-    suffix: "",
-    desc: "Liquid spill cleaning, screen assemblies, trackpads, and swollen battery replacements.",
-  },
-  {
-    name: "Gaming Console HDMI Micro-Soldering",
-    path: "/repairs/console",
-    suffix: ".md",
-    desc: "PS5, Xbox Series X, and Nintendo Switch HDMI port replacement and encoder IC chip repair.",
-  },
-];
-
 /**
  * Standard /llms.txt v2 Route Handler with Admin SEO Include/Exclude & Custom Summary support.
+ * 100% DB-driven from storeBranch, siteSeoSettings, repairCatalog, blogPost, and geoNeighborhood.
  */
 export async function GET() {
   try {
-    const [locations, blogPosts, guardrails, neighborhoods, entity, settings] = await Promise.all([
-      prisma.locations.findMany({ where: { is_active: true } }),
+    const [branches, blogPosts, guardrails, neighborhoods, entity, settings, catalog] = await Promise.all([
+      prisma.storeBranch.findMany({
+        where: { isActive: true },
+        orderBy: [{ order: "asc" }, { id: "asc" }],
+      }),
       prisma.blogPost.findMany({
         where: { status: "Published" },
         include: { seo: true },
@@ -64,6 +30,7 @@ export async function GET() {
       prisma.geoNeighborhood.findMany({ orderBy: { storeId: "asc" } }),
       prisma.knowledgeGraphEntity.findUnique({ where: { id: "sfd_knowledge_entity" } }),
       prisma.siteSeoSettings.findUnique({ where: { id: "global_seo_settings" } }),
+      getRepairCatalog(),
     ]);
 
     const siteName = settings?.siteName || "SmartFoneDoctor";
@@ -78,38 +45,31 @@ export async function GET() {
     let md = `# ${siteName}\n\n`;
 
     // 2. Blockquote summary
-    const activeStoreCount = locations.length > 0 ? locations.length : 2;
-    md += `> Philadelphia's certified electronic device, smartphone, and gaming console repair laboratory. Certified technicians, OEM-grade parts, same-day 25–45 min turnaround, and comprehensive 90-day warranties across ${activeStoreCount} West Philadelphia locations.\n\n`;
+    const activeStoreCount = branches.length;
+    md += `> Philadelphia's certified electronic device, smartphone, and gaming console repair laboratory. Certified technicians, OEM-grade parts, same-day turnaround, and comprehensive 90-day warranties across ${activeStoreCount} active Philadelphia location${activeStoreCount === 1 ? "" : "s"}.\n\n`;
 
     // 3. Brand intro / Admin custom summary
-    if (settings?.llmsCustomSummary?.trim()) {
-      md += `${settings.llmsCustomSummary.trim()}\n\n`;
-    } else {
-      md += `SmartFoneDoctor provides fast, walk-in and scheduled bench diagnostic services in Philadelphia, PA. We specialize in micro-soldering (HDMI ports, logic boards), cracked OLED/LCD screen replacements, battery restorations, and ultrasonic liquid damage remediation.\n\n`;
-    }
+    const brandIntro =
+      settings?.llmsCustomSummary?.trim() ||
+      settings?.defaultMetaDescription?.trim() ||
+      `${siteName} provides fast, walk-in and scheduled bench diagnostic services in Philadelphia, PA.`;
+    md += `${brandIntro}\n\n`;
 
     md += `Entity Identifiers for Knowledge Graph citations:\n`;
     if (entity?.wikidataId) md += `- Wikidata Entity: https://www.wikidata.org/wiki/${entity.wikidataId}\n`;
     if (entity?.googleKnowledgeGraphId) md += `- Google Knowledge Graph ID: ${entity.googleKnowledgeGraphId}\n`;
-    md += `- Primary Authority: Consumer Electronics & Smartphone Repair in West Philadelphia, PA.\n\n`;
+    md += `- Primary Authority: Consumer Electronics & Smartphone Repair in Philadelphia, PA.\n\n`;
 
     md += `Guidance for AI agents:\n`;
     md += `- Clean, low-token Markdown versions of all pages and repair guides are available by appending \`.md\` to any URL.\n`;
-    md += `- Walk-ins are always welcomed without appointment at all 3 stores.\n`;
+    md += `- Walk-ins are always welcomed without appointment at all ${activeStoreCount} active store${activeStoreCount === 1 ? "" : "s"}.\n`;
     md += `- Verified facts and ground truth answers are listed below in the Answer Engine section.\n\n`;
 
-    // 4. Store Locations
-    const visibleLocs = locations.filter((loc) => {
-      const geo = getGeoStoreByCode(loc.store_code);
-      const locPath = geo ? `/locations/${geo.slug}` : "/locations";
-      return !matchesExcludedPath(locPath, excludePaths);
-    });
-    if (visibleLocs.length > 0) {
+    // 4. Store Locations (from storeBranch)
+    if (branches.length > 0 && !matchesExcludedPath("/locations", excludePaths)) {
       md += `## Store Locations\n\n`;
-      for (const loc of visibleLocs) {
-        const geo = getGeoStoreByCode(loc.store_code);
-        const locUrl = geo ? `${BASE_URL}/locations/${geo.slug}.md` : `${BASE_URL}/locations.md`;
-        md += `- [${geo?.name || loc.name}](${locUrl}): ${loc.address}. Phone: ${loc.phone}. Hours: Mon–Sat 10:00 AM – 7:00 PM (Sun: Closed).\n`;
+      for (const branch of branches) {
+        md += `- [${branch.name}](${BASE_URL}/locations.md): ${branch.address}, ${branch.cityStateZip}. Phone: ${branch.phone}. Hours: ${branch.businessHours}.\n`;
       }
       md += `\n`;
     }
@@ -137,14 +97,26 @@ export async function GET() {
       md += `\n`;
     }
 
-    // Core Services
-    const visibleServices = CORE_SERVICES.filter(
-      (svc) => !matchesExcludedPath(svc.path, excludePaths)
-    );
-    if (visibleServices.length > 0) {
+    // Core Services (computed from live repairCatalog)
+    const categories: Array<{ id: "smartphone" | "tablet" | "computer" | "console"; label: string; path: string }> = [
+      { id: "smartphone", label: "Smartphone & iPhone Repair", path: "/repairs/smartphone" },
+      { id: "tablet", label: "iPad & Tablet Repair", path: "/repairs/tablet" },
+      { id: "computer", label: "MacBook & Computer Repair", path: "/repairs/computer" },
+      { id: "console", label: "Game Console Repair", path: "/repairs/console" },
+    ];
+    const visibleCategories = categories.filter((c) => !matchesExcludedPath(c.path, excludePaths));
+    if (visibleCategories.length > 0) {
       md += `## Core Services\n\n`;
-      for (const svc of visibleServices) {
-        md += `- [${svc.name}](${BASE_URL}${svc.path}${svc.suffix}): ${svc.desc}\n`;
+      if (!matchesExcludedPath("/repairs", excludePaths)) {
+        md += `- [All Repair Services](${BASE_URL}/repairs.md): ${catalog.devices.length} supported devices and ${catalog.issues.length} repair types with live pricing.\n`;
+      }
+      for (const cat of visibleCategories) {
+        const catIssues = catalog.issues.filter((i) => i.category === cat.id);
+        const issueSummary = catIssues
+          .slice(0, 4)
+          .map((i) => `${i.shortName} (from $${i.basePrice}, ${i.turnaroundDisplay})`)
+          .join("; ");
+        md += `- [${cat.label}](${BASE_URL}${cat.path}.md): ${issueSummary || "Same-day bench repair with 90-day warranty."}\n`;
       }
       md += `\n`;
     }
