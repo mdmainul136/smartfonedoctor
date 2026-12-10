@@ -75,6 +75,7 @@ export default function SeoManagerPage() {
   const [activeTab, setActiveTab] = useState<SeoTab>("general");
   const [copied, setCopied] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [initialLoaded, setInitialLoaded] = useState(false);
   const [isGeneratingGlobalSeo, setIsGeneratingGlobalSeo] = useState(false);
   const [savedToast, setSavedToast] = useState<string | null>(null);
 
@@ -123,24 +124,16 @@ export default function SeoManagerPage() {
   const [schemaGmbMetrics, setSchemaGmbMetrics] = useState<{
     rating: number;
     reviews: number;
-  }>({ rating: 4.7, reviews: 108 });
+  }>({ rating: 0, reviews: 0 });
 
   useEffect(() => {
     let active = true;
-    const fallbacks: Record<string, { rating: number; reviews: number }> = {
-      all: { rating: 4.7, reviews: 108 },
-      "1": { rating: 4.9, reviews: 60 },
-      "2": { rating: 5.0, reviews: 13 },
-      "3": { rating: 4.3, reviews: 35 },
-    };
-    const key = String(schemaScope);
-    setSchemaGmbMetrics(fallbacks[key] || fallbacks.all);
     getGmbOverviewAction(schemaScope === "all" ? undefined : schemaScope)
       .then((res) => {
         if (active && res.success && res.data) {
           setSchemaGmbMetrics({
-            rating: Number(res.data.rating) || (fallbacks[key]?.rating ?? 4.7),
-            reviews: Number(res.data.reviews) ?? (fallbacks[key]?.reviews ?? 108),
+            rating: Number(res.data.rating) || 0,
+            reviews: Number(res.data.reviews) || 0,
           });
         }
       })
@@ -156,40 +149,39 @@ export default function SeoManagerPage() {
     "logoUrl" | "logoDarkUrl" | "faviconUrl" | "appleTouchIcon" | "defaultOgImage" | null
   >(null);
 
-  // Settings state
+  // Settings state (populated from PostgreSQL before render)
   const [settings, setSettings] = useState<SiteSeoSettingsInput>({
-    siteName: "SmartFoneDoctor",
+    siteName: "",
     titleSeparator: "|",
-    defaultMetaTitle: "SmartFoneDoctor | Fast & Reliable Phone & Electronics Repair in Philadelphia",
-    defaultMetaDescription:
-      "Expert cell phone, iPhone, iPad, MacBook, computer, and gaming console repair in Philadelphia, PA. Fast 30-minute screen and battery replacement with warranty.",
-    defaultOgImage: "/logo-png.jpg",
-    logoUrl: "/logo-png.jpg",
-    logoDarkUrl: "/logo-transparent.png",
-    faviconUrl: "/favicon.ico",
-    appleTouchIcon: "/logo-png.jpg",
-    contactPhone: "+1 (215) 598-2090",
-    contactEmail: "contact@smartfonedoctor.com",
-    streetAddress: "33 S 52nd St",
-    cityStateZip: "Philadelphia, PA 19139",
-    businessHours: "Mon–Sat: 10:00 AM – 7:30 PM | Sun: 11:00 AM – 5:00 PM",
-    facebookUrl: "https://facebook.com/smartfonedoctor",
-    instagramUrl: "https://instagram.com/smartfonedoctor",
+    defaultMetaTitle: "",
+    defaultMetaDescription: "",
+    defaultOgImage: "",
+    logoUrl: "",
+    logoDarkUrl: "",
+    faviconUrl: "",
+    appleTouchIcon: "",
+    contactPhone: "",
+    contactEmail: "",
+    streetAddress: "",
+    cityStateZip: "",
+    businessHours: "",
+    facebookUrl: "",
+    instagramUrl: "",
     youtubeUrl: "",
     linkedinUrl: "",
-    gmbUrl: "https://share.google/gTlyWLewR88ToAdJQ",
+    gmbUrl: "",
     googleSiteVerification: "",
     bingSiteVerification: "",
     pinterestVerification: "",
     facebookAppId: "",
-    twitterHandle: "@smartfonedoctor",
+    twitterHandle: "",
     enableSitemap: true,
     enableRobotsTxt: true,
     enableLlmsTxt: true,
     enableAiBots: true,
     enableAiTrainingBots: true,
     robotsAllowPaths: [],
-    robotsDisallowPaths: ["/list/", "/profile/"],
+    robotsDisallowPaths: [],
     robotsCustomRules: "",
     sitemapIncludeUrls: [],
     sitemapExcludePaths: [],
@@ -214,25 +206,26 @@ export default function SeoManagerPage() {
   const [newCode, setNewCode] = useState(301);
   const [newNotes, setNewNotes] = useState("");
 
-  // Stats state
+  // Stats state (populated from PostgreSQL)
   const [stats, setStats] = useState({
-    totalPages: 16,
-    seoConfiguredCount: 16,
-    avgRankMathScore: 94,
-    indexedPages: 16,
-    aiReadyPages: 16,
-    totalRedirects: 4,
-    activeRedirects: 4,
+    totalPages: 0,
+    seoConfiguredCount: 0,
+    avgRankMathScore: 0,
+    indexedPages: 0,
+    aiReadyPages: 0,
+    totalRedirects: 0,
+    activeRedirects: 0,
   });
 
   // Load initial data from PostgreSQL
   useEffect(() => {
     async function loadData() {
-      const [settingsRes, redirectsRes, statsRes] = await Promise.all([
-        getSiteSeoSettingsAction(),
-        getUrlRedirectsAction(),
-        getSeoOverviewStatsAction(),
-      ]);
+      try {
+        const [settingsRes, redirectsRes, statsRes] = await Promise.all([
+          getSiteSeoSettingsAction(),
+          getUrlRedirectsAction(),
+          getSeoOverviewStatsAction(),
+        ]);
 
       if (settingsRes.success && settingsRes.settings) {
         setSettings({
@@ -240,26 +233,26 @@ export default function SeoManagerPage() {
           titleSeparator: settingsRes.settings.titleSeparator,
           defaultMetaTitle: settingsRes.settings.defaultMetaTitle,
           defaultMetaDescription: settingsRes.settings.defaultMetaDescription,
-          defaultOgImage: settingsRes.settings.defaultOgImage || "/logo-png.jpg",
-          logoUrl: settingsRes.settings.logoUrl || "/logo-png.jpg",
-          logoDarkUrl: settingsRes.settings.logoDarkUrl || "/logo-transparent.png",
-          faviconUrl: settingsRes.settings.faviconUrl || "/favicon.ico",
-          appleTouchIcon: settingsRes.settings.appleTouchIcon || "/logo-png.jpg",
-          contactPhone: settingsRes.settings.contactPhone || "+1 (215) 598-2090",
-          contactEmail: settingsRes.settings.contactEmail || "contact@smartfonedoctor.com",
-          streetAddress: settingsRes.settings.streetAddress || "33 S 52nd St",
-          cityStateZip: settingsRes.settings.cityStateZip || "Philadelphia, PA 19139",
-          businessHours: settingsRes.settings.businessHours || "Mon–Sat: 10:00 AM – 7:30 PM | Sun: 11:00 AM – 5:00 PM",
-          facebookUrl: settingsRes.settings.facebookUrl || "https://facebook.com/smartfonedoctor",
-          instagramUrl: settingsRes.settings.instagramUrl || "https://instagram.com/smartfonedoctor",
-          youtubeUrl: settingsRes.settings.youtubeUrl || "",
-          linkedinUrl: settingsRes.settings.linkedinUrl || "",
-          gmbUrl: settingsRes.settings.gmbUrl || "https://share.google/gTlyWLewR88ToAdJQ",
+          defaultOgImage: settingsRes.settings.defaultOgImage ?? "",
+          logoUrl: settingsRes.settings.logoUrl ?? "",
+          logoDarkUrl: settingsRes.settings.logoDarkUrl ?? "",
+          faviconUrl: settingsRes.settings.faviconUrl ?? "",
+          appleTouchIcon: settingsRes.settings.appleTouchIcon ?? "",
+          contactPhone: settingsRes.settings.contactPhone ?? "",
+          contactEmail: settingsRes.settings.contactEmail ?? "",
+          streetAddress: settingsRes.settings.streetAddress ?? "",
+          cityStateZip: settingsRes.settings.cityStateZip ?? "",
+          businessHours: settingsRes.settings.businessHours ?? "",
+          facebookUrl: settingsRes.settings.facebookUrl ?? "",
+          instagramUrl: settingsRes.settings.instagramUrl ?? "",
+          youtubeUrl: settingsRes.settings.youtubeUrl ?? "",
+          linkedinUrl: settingsRes.settings.linkedinUrl ?? "",
+          gmbUrl: settingsRes.settings.gmbUrl ?? "",
           googleSiteVerification: cleanVerificationToken(settingsRes.settings.googleSiteVerification) || "",
           bingSiteVerification: cleanVerificationToken(settingsRes.settings.bingSiteVerification) || "",
           pinterestVerification: cleanVerificationToken(settingsRes.settings.pinterestVerification) || "",
           facebookAppId: cleanVerificationToken(settingsRes.settings.facebookAppId) || "",
-          twitterHandle: settingsRes.settings.twitterHandle || "@smartfonedoctor",
+          twitterHandle: settingsRes.settings.twitterHandle ?? "",
           enableSitemap: settingsRes.settings.enableSitemap,
           enableRobotsTxt: settingsRes.settings.enableRobotsTxt,
           enableLlmsTxt: settingsRes.settings.enableLlmsTxt,
@@ -287,6 +280,9 @@ export default function SeoManagerPage() {
 
       if (statsRes.success && statsRes.stats) {
         setStats(statsRes.stats);
+      }
+      } finally {
+        setInitialLoaded(true);
       }
     }
 
@@ -439,6 +435,11 @@ export default function SeoManagerPage() {
 
   // Dynamic JSON-LD structured data generator
   const getJsonLdData = () => {
+    const primaryPhone =
+      stores[0]?.phone?.trim() ||
+      (settings.contactPhone || "").trim();
+    const brandName = settings.siteName?.trim() || "SmartFoneDoctor";
+
     if (schemaType === "FAQPage") {
       return {
         "@context": "https://schema.org",
@@ -446,41 +447,41 @@ export default function SeoManagerPage() {
         mainEntity: [
           {
             "@type": "Question",
-            name: "How fast is iPhone screen repair at SmartFoneDoctor?",
+            name: `How can I contact ${brandName}?`,
             acceptedAnswer: {
               "@type": "Answer",
-              text: "Most iPhone, iPad, and Samsung screen replacements are completed in 30 minutes or less with a 90-day warranty.",
+              text: primaryPhone
+                ? `Call us at ${primaryPhone}${settings.contactEmail ? ` or email ${settings.contactEmail}` : ""}.`
+                : settings.contactEmail || "Contact us through our website.",
             },
           },
           {
             "@type": "Question",
-            name: "Do you repair gaming consoles like PS5 and Xbox?",
+            name: `What are ${brandName}'s store hours?`,
             acceptedAnswer: {
               "@type": "Answer",
-              text: "Yes, our certified micro-soldering technicians repair damaged HDMI ports, disc drives, and power issues on PS5, Xbox Series X, and Nintendo Switch.",
+              text:
+                stores[0]?.businessHours ||
+                settings.businessHours ||
+                "Please check our locations page for current hours.",
             },
           },
           {
             "@type": "Question",
-            name: "Where are your Philadelphia store locations?",
+            name: `Where are ${brandName}'s store locations?`,
             acceptedAnswer: {
               "@type": "Answer",
               text:
                 stores.length > 0
-                  ? `We have ${stores.length} Philadelphia branches: ${stores
-                      .map((s) => `${s.address} (${s.type || s.name})`)
-                      .join(", ")}.`
-                  : "We have 2 Philadelphia branches in West Philadelphia and University City.",
+                  ? `We have ${stores.length} active branch(es): ${stores
+                      .map((s) => `${s.address}, ${s.cityStateZip}`)
+                      .join(" | ")}.`
+                  : `${settings.streetAddress} ${settings.cityStateZip}`.trim(),
             },
           },
         ],
       };
     }
-
-    const primaryPhone =
-      (settings.contactPhone || "").trim() ||
-      stores[0]?.phone ||
-      "+1 (215) 598-2090";
 
     if (schemaType === "Service") {
       return {
@@ -579,10 +580,13 @@ export default function SeoManagerPage() {
       priceRange: "$$",
       address: {
         "@type": "PostalAddress",
-        streetAddress: hqStore?.address || "33 S 52nd St, Fl 2nd",
+        streetAddress: hqStore?.address || settings.streetAddress || "",
         addressLocality: "Philadelphia",
         addressRegion: "PA",
-        postalCode: hqStore?.cityStateZip?.match(/\d{5}/)?.[0] || "19139",
+        postalCode:
+          hqStore?.cityStateZip?.match(/\d{5}/)?.[0] ||
+          settings.cityStateZip?.match(/\d{5}/)?.[0] ||
+          "",
         addressCountry: "US",
       },
       geo: {
@@ -642,6 +646,16 @@ export default function SeoManagerPage() {
       r.targetUrl.toLowerCase().includes(redirectSearch.toLowerCase()) ||
       (r.notes && r.notes.toLowerCase().includes(redirectSearch.toLowerCase()))
   );
+
+  if (!initialLoaded) {
+    return (
+      <div className="p-8 max-w-6xl mx-auto">
+        <div className="bg-white border border-gray-200 rounded-xl p-10 text-center text-sm text-gray-500">
+          Loading SEO settings from database…
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 min-w-0 w-full px-4 sm:px-6 py-6 flex flex-col gap-6">
@@ -2004,8 +2018,10 @@ export default function SeoManagerPage() {
                       Phone:{" "}
                       {activeStoreObj
                         ? activeStoreObj.phone
-                        : (settings.contactPhone || "").trim() ||
-                          stores[0]?.phone ||
+                        : Array.from(
+                            new Set(stores.map((s) => s.phone?.trim()).filter(Boolean))
+                          ).join(" · ") ||
+                          (settings.contactPhone || "").trim() ||
                           "+1 (215) 598-2090"}
                     </span>
                     <span className="text-amber-600 font-medium">
