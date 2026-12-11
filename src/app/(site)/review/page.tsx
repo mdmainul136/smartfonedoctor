@@ -98,7 +98,6 @@ export default async function ReviewHubPage() {
     getPublicFeaturedReviewsAction(),
     getLiveStoreMetricsById(),
   ]);
-  const { totalReviews, avgRating } = summarizeStoreMetrics(liveMetrics);
   const stores: StoreLocation[] = (branchesRes.success && branchesRes.data && branchesRes.data.length > 0)
     ? branchesRes.data.map((b, idx) => ({
         id: typeof b.id === "number" ? b.id : idx + 1,
@@ -113,6 +112,12 @@ export default async function ReviewHubPage() {
         gmbUrl: b.gmbUrl || `https://maps.google.com/?q=${encodeURIComponent(b.address + ", " + (b.cityStateZip || "Philadelphia, PA"))}`,
       }))
     : STORES;
+  const activeMetrics = Object.fromEntries(
+    stores.map((s) => [s.id, liveMetrics[s.id]] as const).filter(([, m]) => Boolean(m))
+  );
+  const { totalReviews, avgRating } = summarizeStoreMetrics(
+    Object.keys(activeMetrics).length > 0 ? activeMetrics : liveMetrics
+  );
 
   const breadcrumbSchema = buildBreadcrumbSchema([
     { name: "Home", url: "/" },
