@@ -37,6 +37,14 @@ const CATEGORIES = ["smartphone", "tablet", "computer", "console"];
 
 type Result = { success: true } | { success: false; error: string };
 
+export async function getPublicRepairCatalogAction(): Promise<{ success: boolean; catalog?: RepairCatalog }> {
+  try {
+    return { success: true, catalog: await getRepairCatalog() };
+  } catch {
+    return { success: false };
+  }
+}
+
 export async function getRepairCatalogAction(): Promise<{ success: boolean; catalog?: RepairCatalog; error?: string }> {
   try {
     await requireAdmin();

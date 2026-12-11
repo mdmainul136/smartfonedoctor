@@ -21,6 +21,9 @@ import {
 } from "lucide-react";
 import { JsonLd, buildBreadcrumbSchema } from "@/lib/schema";
 import { submitLeadAction } from "@/actions/leads";
+import { getStoreBranchesAction } from "@/actions/settings";
+import { getPublicRepairCatalogAction } from "@/actions/repairCatalog";
+import type { RepairCatalog } from "@/lib/pSeoEngine";
 import {
   trackBookingCheckout,
   trackBookingIssueSelect,
@@ -35,31 +38,6 @@ export interface WizardStore {
   phone: string;
   displayPhone: string;
 }
-
-// Store Data
-const STORES: WizardStore[] = [
-  {
-    id: 1,
-    name: "SmartFoneDoctor - 33 S 52nd St",
-    address: "33 S 52nd St, Philadelphia, PA 19139, United States",
-    phone: "2155982090",
-    displayPhone: "(215) 598-2090",
-  },
-  {
-    id: 2,
-    name: "SmartFoneDoctor - 4016 Lancaster Ave",
-    address: "4016 Lancaster Ave, Philadelphia, PA 19104, United States",
-    phone: "2155982090",
-    displayPhone: "(215) 598-2090",
-  },
-  {
-    id: 3,
-    name: "SmartFoneDoctor - 4060 Lancaster Ave",
-    address: "4060 Lancaster Ave, Philadelphia, PA 19104, United States",
-    phone: "2155982090",
-    displayPhone: "(215) 598-2090",
-  },
-];
 
 // Step 1 Devices
 const DEVICES = [
@@ -225,10 +203,43 @@ interface ScheduleRepairWizardProps {
 }
 
 export function ScheduleRepairWizard({ initialStores }: ScheduleRepairWizardProps = {}) {
-  const stores = initialStores && initialStores.length > 0 ? initialStores : STORES;
+  const [dbStores, setDbStores] = useState<WizardStore[]>(initialStores ?? []);
+  const [catalog, setCatalog] = useState<RepairCatalog | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!(initialStores && initialStores.length > 0)) {
+      getStoreBranchesAction()
+        .then((res) => {
+          if (!active || !res.success || !res.data) return;
+          setDbStores(
+            res.data.map((b) => ({
+              id: b.id,
+              name: b.name,
+              address: `${b.address}, ${b.cityStateZip}`,
+              phone: b.phone.replace(/\D/g, ""),
+              displayPhone: b.phone,
+            }))
+          );
+        })
+        .catch(() => {});
+    }
+    getPublicRepairCatalogAction()
+      .then((res) => {
+        if (active && res.success && res.catalog) {
+          setCatalog(res.catalog);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [initialStores]);
+
+  const stores = dbStores;
   const searchParams = useSearchParams();
   const storeIdParam = Number(searchParams.get("store")) || 1;
-  const store = stores.find((s) => s.id === storeIdParam) || stores[0];
+  const store = stores.find((s) => s.id === storeIdParam) || stores[0] || null;
 
   // Resolve query parameters from pSEO and service pages
   const paramDevice = searchParams.get("device") || "";
@@ -329,16 +340,45 @@ export function ScheduleRepairWizard({ initialStores }: ScheduleRepairWizardProp
     { name: "Schedule Repair", url: "/schedule-repair" },
   ]);
 
-  // Available makes & models for active device
+  // Available makes & models (DB catalog first, fallback to MAKES_AND_MODELS)
+  const makesAndModels = useMemo(() => {
+    if (!catalog?.devices?.length) return MAKES_AND_MODELS;
+    const grouped: Record<string, Record<string, string[]>> = { ...MAKES_AND_MODELS };
+    for (const cat of ["smartphone", "tablet", "console", "computer"] as const) {
+      const catDevs = catalog.devices.filter((d) => d.category === cat);
+      if (catDevs.length === 0) continue;
+      const byBrand: Record<string, string[]> = {};
+      for (const dev of catDevs) {
+        if (!byBrand[dev.brand]) byBrand[dev.brand] = [];
+        if (!byBrand[dev.brand].includes(dev.name)) byBrand[dev.brand].push(dev.name);
+      }
+      grouped[cat] = byBrand;
+    }
+    return grouped;
+  }, [catalog]);
+
   const availableMakes = useMemo(() => {
-    const devMakes = MAKES_AND_MODELS[selectedDevice] || MAKES_AND_MODELS.smartphone;
+    const devMakes = makesAndModels[selectedDevice] || makesAndModels.smartphone;
     return Object.keys(devMakes);
-  }, [selectedDevice]);
+  }, [makesAndModels, selectedDevice]);
 
   const availableModels = useMemo(() => {
-    const devMakes = MAKES_AND_MODELS[selectedDevice] || MAKES_AND_MODELS.smartphone;
+    const devMakes = makesAndModels[selectedDevice] || makesAndModels.smartphone;
     return devMakes[selectedMake] || Object.values(devMakes)[0] || [];
-  }, [selectedDevice, selectedMake]);
+  }, [makesAndModels, selectedDevice, selectedMake]);
+
+  const activeIssuesList = useMemo<IssueItem[]>(() => {
+    if (!catalog?.issues?.length || selectedDevice === "other") return ISSUES_LIST;
+    const catIssues = catalog.issues.filter((i) => i.category === selectedDevice);
+    if (catIssues.length === 0) return ISSUES_LIST;
+    return [
+      ...catIssues.map((i) => ({
+        id: i.slug,
+        name: i.shortName || i.name,
+      })),
+      { id: "other_issue", name: "Other" },
+    ];
+  }, [catalog, selectedDevice]);
 
   const filteredModels = useMemo(() => {
     if (!modelSearch) return availableModels;
@@ -425,21 +465,27 @@ export function ScheduleRepairWizard({ initialStores }: ScheduleRepairWizardProp
 
             {/* Store Information Card */}
             <div className="bg-white border border-neutral-200/90 rounded-[14px] p-5 shadow-xs">
-              <h3 className="text-[15px] font-bold text-[#1d1c1a] mb-2.5">
-                {store.name}
-              </h3>
+              {store ? (
+                <>
+                  <h3 className="text-[15px] font-bold text-[#1d1c1a] mb-2.5">
+                    {store.name}
+                  </h3>
 
-              <div className="flex items-start gap-2.5 text-[12px] text-neutral-600 leading-relaxed mb-2.5">
-                <MapPin className="w-4 h-4 text-neutral-400 shrink-0 mt-0.5" />
-                <span>{store.address}</span>
-              </div>
+                  <div className="flex items-start gap-2.5 text-[12px] text-neutral-600 leading-relaxed mb-2.5">
+                    <MapPin className="w-4 h-4 text-neutral-400 shrink-0 mt-0.5" />
+                    <span>{store.address}</span>
+                  </div>
 
-              <div className="flex items-center gap-2.5 text-[12px] text-neutral-700 font-medium">
-                <Phone className="w-4 h-4 text-neutral-400 shrink-0" />
-                <a href={`tel:${store.phone}`} className="hover:text-sfd-teal transition-colors">
-                  {store.displayPhone}
-                </a>
-              </div>
+                  <div className="flex items-center gap-2.5 text-[12px] text-neutral-700 font-medium">
+                    <Phone className="w-4 h-4 text-neutral-400 shrink-0" />
+                    <a href={`tel:${store.phone}`} className="hover:text-sfd-teal transition-colors">
+                      {store.displayPhone}
+                    </a>
+                  </div>
+                </>
+              ) : (
+                <p className="text-[12px] text-neutral-500">Loading store information…</p>
+              )}
             </div>
 
             {/* Repair Service Summary Card */}
@@ -597,7 +643,7 @@ export function ScheduleRepairWizard({ initialStores }: ScheduleRepairWizardProp
                         onChange={(e) => {
                           setSelectedMake(e.target.value);
                           const firstModel =
-                            MAKES_AND_MODELS[selectedDevice]?.[e.target.value]?.[0] || "";
+                            makesAndModels[selectedDevice]?.[e.target.value]?.[0] || "";
                           setSelectedModel(firstModel);
                         }}
                         className="w-full appearance-none bg-white border border-neutral-300 rounded-full h-[46px] px-5 pr-10 text-[14px] text-neutral-800 focus:outline-none focus:border-neutral-500 shadow-xs cursor-pointer"
@@ -722,7 +768,7 @@ export function ScheduleRepairWizard({ initialStores }: ScheduleRepairWizardProp
 
                 {/* Issues Grid matching Image 2 */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
-                  {ISSUES_LIST.map((issue) => {
+                  {activeIssuesList.map((issue) => {
                     const isChecked = selectedIssues.includes(issue.id);
                     return (
                       <div
@@ -790,7 +836,7 @@ export function ScheduleRepairWizard({ initialStores }: ScheduleRepairWizardProp
                     disabled={selectedIssues.length === 0}
                     onClick={() => {
                       const issueLabels = selectedIssues
-                        .map((id) => ISSUES_LIST.find((i) => i.id === id)?.name || id)
+                        .map((id) => activeIssuesList.find((i) => i.id === id)?.name || id)
                         .join(", ");
                       trackBookingIssueSelect({
                         device: `${selectedMake} ${selectedModel}`.trim(),
@@ -830,7 +876,7 @@ export function ScheduleRepairWizard({ initialStores }: ScheduleRepairWizardProp
                     setSubmitError(null);
 
                     const issueLabels = selectedIssues
-                      .map((id) => ISSUES_LIST.find((i: IssueItem) => i.id === id)?.name || id)
+                      .map((id) => activeIssuesList.find((i: IssueItem) => i.id === id)?.name || id)
                       .join(", ");
 
                     const res = await submitLeadAction({
@@ -1067,7 +1113,7 @@ export function ScheduleRepairWizard({ initialStores }: ScheduleRepairWizardProp
                     <div>
                       <div className="text-[11.5px] font-bold text-neutral-800 mb-1">Store Intake</div>
                       <div className="text-[12.5px] text-neutral-600 font-medium">
-                        {store.name}
+                        {store?.name || "Philadelphia Branch"}
                       </div>
                     </div>
                   </div>
