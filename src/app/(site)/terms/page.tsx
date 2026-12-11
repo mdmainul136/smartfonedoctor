@@ -5,6 +5,7 @@ import Link from "next/link";
 import Footer from "@/components/layout/Footer";
 import CMSSectionRenderer from "@/components/site/CMSSectionRenderer";
 import { getCmsPage } from "@/actions/cmsPages";
+import { getAppSystemSettingsAction, getStoreBranchesAction } from "@/actions/settings";
 import { withCmsMetadata } from "@/lib/cmsMetadata";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -15,7 +16,19 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function TermsOfUsePage() {
-  const cmsPage = await getCmsPage("terms");
+  const [cmsPage, sysRes, branchesRes] = await Promise.all([
+    getCmsPage("terms"),
+    getAppSystemSettingsAction(),
+    getStoreBranchesAction(),
+  ]);
+  const sys = sysRes.success ? sysRes.data : undefined;
+  const branch = branchesRes.success && branchesRes.data?.[0] ? branchesRes.data[0] : undefined;
+  const siteName = sys?.siteName?.trim() || "SmartFoneDoctor";
+  const address = branch ? `${branch.address}, ${branch.cityStateZip}` : sys?.headquarters || "";
+  const phone = sys?.supportPhone?.trim() || branch?.phone || "";
+  const phoneHref = phone ? `tel:${phone.replace(/[^+\d]/g, "")}` : "#";
+  const email = sys?.supportEmail?.trim() || branch?.email || "";
+  const hours = branch?.businessHours || "";
   return (
     <main className="bg-[#fcfcfc] min-h-screen">
       <CMSSectionRenderer slug="terms" initialPage={cmsPage}>
@@ -218,23 +231,29 @@ export default async function TermsOfUsePage() {
               If you have any questions, concerns, or legal notices regarding these Terms of Use or our service operations, contact us through any of the following channels:
             </p>
             <div className="p-5 rounded-2xl bg-white border border-neutral-200 space-y-1.5 shadow-xs">
-              <p className="font-bold text-[#1d1c1a]">SmartFoneDoctor (Flagship Office)</p>
-              <p className="text-neutral-600">33 S 52nd St, Philadelphia, PA 19139, United States</p>
-              <p className="text-neutral-600">
-                Telephone:{" "}
-                <a href="tel:+12155982090" className="text-sfd-teal font-semibold hover:underline">
-                  (215) 598-2090
-                </a>
-              </p>
-              <p className="text-neutral-600">
-                Email:{" "}
-                <a href="mailto:support@smartfonedoctor.com" className="text-sfd-teal font-semibold hover:underline">
-                  support@smartfonedoctor.com
-                </a>
-              </p>
-              <p className="text-neutral-600">
-                Store Hours: Monday – Saturday: 10:00 am – 7:00 pm | Sunday: Closed
-              </p>
+              <p className="font-bold text-[#1d1c1a]">{siteName}</p>
+              {address && <p className="text-neutral-600">{address}</p>}
+              {phone && (
+                <p className="text-neutral-600">
+                  Telephone:{" "}
+                  <a href={phoneHref} className="text-sfd-teal font-semibold hover:underline">
+                    {phone}
+                  </a>
+                </p>
+              )}
+              {email && (
+                <p className="text-neutral-600">
+                  Email:{" "}
+                  <a href={`mailto:${email}`} className="text-sfd-teal font-semibold hover:underline">
+                    {email}
+                  </a>
+                </p>
+              )}
+              {hours && (
+                <p className="text-neutral-600">
+                  Store Hours: {hours}
+                </p>
+              )}
             </div>
           </section>
 

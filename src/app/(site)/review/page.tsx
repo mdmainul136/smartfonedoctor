@@ -30,15 +30,11 @@ import { getPublicFeaturedReviewsAction } from "@/actions/reviews";
 import { getGeoStoreById } from "@/lib/geoPages";
 import { withCmsMetadata } from "@/lib/cmsMetadata";
 
-// Coded defaults; title, description and canonical can be changed in Admin > Pages > SEO.
-const baseMetadata: Metadata = {
-  title: brandTitle("Customer Reviews & Store Ratings | SmartFoneDoctor Philadelphia"),
-  description:
-    "Read 420+ verified 5-star customer reviews across our 3 Philadelphia repair centers (52nd St Flagship, 4016 Lancaster Ave, and 4060 Lancaster Express). Rate your technician or book a repair.",
-};
-
 export async function generateMetadata(): Promise<Metadata> {
-  return withCmsMetadata("review", baseMetadata);
+  return withCmsMetadata("review", {
+    title: brandTitle("Customer Reviews"),
+    alternates: { canonical: "/review" },
+  });
 }
 
 const STORE_SLUG_MAP: Record<number, string> = {

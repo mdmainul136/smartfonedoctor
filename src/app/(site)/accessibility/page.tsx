@@ -5,6 +5,7 @@ import Link from "next/link";
 import Footer from "@/components/layout/Footer";
 import CMSSectionRenderer from "@/components/site/CMSSectionRenderer";
 import { getCmsPage } from "@/actions/cmsPages";
+import { getAppSystemSettingsAction, getStoreBranchesAction } from "@/actions/settings";
 import { withCmsMetadata } from "@/lib/cmsMetadata";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -15,7 +16,18 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AccessibilityStatementPage() {
-  const cmsPage = await getCmsPage("accessibility");
+  const [cmsPage, sysRes, branchesRes] = await Promise.all([
+    getCmsPage("accessibility"),
+    getAppSystemSettingsAction(),
+    getStoreBranchesAction(),
+  ]);
+  const sys = sysRes.success ? sysRes.data : undefined;
+  const branch = branchesRes.success && branchesRes.data?.[0] ? branchesRes.data[0] : undefined;
+  const siteName = sys?.siteName?.trim() || "SmartFoneDoctor";
+  const address = branch ? `${branch.address}, ${branch.cityStateZip}` : sys?.headquarters || "";
+  const phone = sys?.supportPhone?.trim() || branch?.phone || "";
+  const phoneHref = phone ? `tel:${phone.replace(/[^+\d]/g, "")}` : "#";
+  const email = sys?.supportEmail?.trim() || branch?.email || "";
   return (
     <main className="bg-[#fcfcfc] min-h-screen">
       <CMSSectionRenderer slug="accessibility" initialPage={cmsPage}>
@@ -79,10 +91,14 @@ export default async function AccessibilityStatementPage() {
               If you experience difficulty accessing any part of our website or require assistance in booking a repair, contact our accessibility coordinator:
             </p>
             <div className="p-5 rounded-2xl bg-white border border-neutral-200 space-y-1 shadow-xs">
-              <p className="font-bold text-[#1d1c1a]">SmartFoneDoctor Accessibility Team</p>
-              <p className="text-neutral-600">33 S 52nd St, Philadelphia, PA 19139</p>
-              <p className="text-neutral-600">Phone: <a href="tel:+12155982090" className="text-sfd-teal font-semibold hover:underline">(215) 598-2090</a></p>
-              <p className="text-neutral-600">Email: <a href="mailto:support@smartfonedoctor.com" className="text-sfd-teal font-semibold hover:underline">support@smartfonedoctor.com</a></p>
+              <p className="font-bold text-[#1d1c1a]">{siteName} Accessibility Team</p>
+              {address && <p className="text-neutral-600">{address}</p>}
+              {phone && (
+                <p className="text-neutral-600">Phone: <a href={phoneHref} className="text-sfd-teal font-semibold hover:underline">{phone}</a></p>
+              )}
+              {email && (
+                <p className="text-neutral-600">Email: <a href={`mailto:${email}`} className="text-sfd-teal font-semibold hover:underline">{email}</a></p>
+              )}
             </div>
           </section>
         </div>

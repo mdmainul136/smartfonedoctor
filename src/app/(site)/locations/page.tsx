@@ -20,15 +20,11 @@ import {
   buildMultiStoreSchema,
 } from "@/lib/schema";
 
-const BASE_LOCATIONS_META: Metadata = {
-  title: brandTitle("Find Your Nearest SmartFoneDoctor Store | 3 Philadelphia Locations"),
-  description:
-    "Visit SmartFoneDoctor at 33 S 52nd St (West Philly), 4016 Lancaster Ave (University City), or 4060 Lancaster Ave. Walk-in 30-minute repairs with a 90-day warranty.",
-  alternates: { canonical: "/locations" },
-};
-
 export async function generateMetadata(): Promise<Metadata> {
-  return withCmsMetadata("locations", BASE_LOCATIONS_META);
+  return withCmsMetadata("locations", {
+    title: brandTitle("Our Locations"),
+    alternates: { canonical: "/locations" },
+  });
 }
 
 export const revalidate = 60;

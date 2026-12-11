@@ -789,7 +789,7 @@ export default function DeviceIssueClient({ data }: Props) {
                   >
                     <span className="flex items-center gap-2">
                       <MapPin className="w-3.5 h-3.5 text-sfd-teal" />
-                      All 3 Store Locations
+                      All Store Locations
                     </span>
                     <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
                   </Link>
