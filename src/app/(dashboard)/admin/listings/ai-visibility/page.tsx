@@ -79,12 +79,6 @@ const STORE_GEO_CONTEXT: Record<
     street: "33 S 52nd St",
     zip: "19139",
   },
-  2: {
-    landmark: "Drexel & UPenn",
-    neighborhood: "University City Philly",
-    street: "4016 Lancaster Ave",
-    zip: "19104",
-  },
   3: {
     landmark: "Lancaster Ave Trolley",
     neighborhood: "West Powelton / University City",
@@ -677,7 +671,7 @@ export default function AiVisibilityPage() {
             type="button"
             onClick={() => void runLiveAudit(true)}
             disabled={isScanning}
-            className="h-[30px] px-3 rounded-[6px] bg-[#111111] hover:bg-[#222222] text-white text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 shrink-0 self-start sm:self-auto"
+            className="h-[30px] px-3 rounded-[5px] bg-[#009691] hover:bg-[#007f7b] text-white text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 shrink-0 self-start sm:self-auto"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isScanning ? "animate-spin" : ""}`} aria-hidden="true" />
             <span>{isScanning ? "Checking site…" : "Re-check site"}</span>
@@ -812,39 +806,29 @@ export default function AiVisibilityPage() {
           {/* A. LIVE TECHNICAL & API READINESS CHECKLIST */}
           <section
             aria-label="Live technical and API readiness checklist"
-            className="bg-white border border-[#e8e8e8] rounded-[8px] overflow-hidden"
+            className="bg-white border border-[#e2e8f0] rounded-[6px] overflow-hidden"
           >
-            <div className="px-5 py-3.5 border-b border-[#f2f2f2] flex flex-wrap items-center justify-between gap-2 bg-white">
-              <div className="flex items-center gap-2.5">
-                <h2 className="text-[14px] font-semibold text-[#111111]">
+            <div className="px-4 py-2.5 border-b border-[#e2e8f0] bg-[#f8fafc]/70 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h2 className="text-[13px] font-semibold text-[#0f172a]">
                   Readiness checklist
                 </h2>
-                <span className="text-xs text-[#5f6368] tabular-nums font-medium">
+                <span className="text-[11.5px] text-[#64748b] tabular-nums font-medium">
                   · {passedChecklistCount} of {checklistItems.length} verified
                 </span>
               </div>
-
-              <button
-                type="button"
-                onClick={() => void runLiveAudit(true)}
-                disabled={isScanning}
-                className="h-7 px-3.5 rounded-[6px] bg-[#111111] hover:bg-[#222222] text-white text-xs font-semibold inline-flex items-center gap-1.5  transition-all cursor-pointer disabled:opacity-60"
-              >
-                <RefreshCw className={`w-3 h-3 ${isScanning ? "animate-spin" : ""}`} />
-                <span>Re-check</span>
-              </button>
             </div>
 
-            <div className="divide-y divide-[#f2f2f2]">
+            <div className="divide-y divide-[#f1f5f9]">
               {checklistItems.map((item) => (
                 <div
                   key={item.id}
-                  className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors"
+                  className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-[#f8fafc] transition-colors"
                 >
-                  <div className="flex items-start sm:items-center gap-3 min-w-0">
+                  <div className="flex items-start sm:items-center gap-2.5 min-w-0">
                     {item.passed ? (
                       <CheckCircle2
-                        className="w-4 h-4 text-[#111111] shrink-0 mt-0.5 sm:mt-0"
+                        className="w-4 h-4 text-[#009691] shrink-0 mt-0.5 sm:mt-0"
                         aria-hidden="true"
                       />
                     ) : (
