@@ -2033,9 +2033,13 @@ export default function SeoManagerPage() {
                           (settings.contactPhone || "").trim() ||
                           "Not set"}
                     </span>
-                    <span className="text-amber-600 font-medium">
-                      ★ {schemaGmbMetrics.rating.toFixed(1)} ({schemaGmbMetrics.reviews.toLocaleString()} Google reviews)
-                    </span>
+                    {schemaGmbMetrics.reviews > 0 ? (
+                      <span className="text-amber-600 font-medium">
+                        ★ {schemaGmbMetrics.rating.toFixed(1)} ({schemaGmbMetrics.reviews.toLocaleString()} Google reviews)
+                      </span>
+                    ) : (
+                      <span className="text-gray-400">Google reviews not synced</span>
+                    )}
                   </div>
                 </div>
 

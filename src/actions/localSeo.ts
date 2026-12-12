@@ -453,7 +453,7 @@ export async function getGmbOverviewAction(storeId?: number): Promise<{
     sixMonthsAgo.setDate(1);
     sixMonthsAgo.setHours(0, 0, 0, 0);
 
-    const [profiles, gbpConn, compRow, insightsRow, recentLeads] = await Promise.all([
+    const [profiles, activeBranches, gbpConn, compRow, insightsRow, recentLeads] = await Promise.all([
       prisma.gmbProfile.findMany({
         where: targetCode ? { storeCode: targetCode } : undefined,
         include: {
@@ -462,6 +462,10 @@ export async function getGmbOverviewAction(storeId?: number): Promise<{
             take: 5,
           },
         },
+      }),
+      prisma.storeBranch.findMany({
+        where: { isActive: true },
+        select: { id: true },
       }),
       prisma.apiConnector.findUnique({ where: { id: "google-gbp" } }).catch(() => null),
       prisma.taxonomyStore.findUnique({ where: { id: COMPETITORS_CACHE_KEY } }).catch(() => null),
@@ -477,6 +481,15 @@ export async function getGmbOverviewAction(storeId?: number): Promise<{
         .catch(() => []),
     ]);
 
+    const activeStoreCodes = new Set(
+      activeBranches.map((b) => STORE_ID_TO_CODE[b.id]).filter(Boolean)
+    );
+    const scopedProfiles = targetCode
+      ? profiles
+      : activeStoreCodes.size > 0
+      ? profiles.filter((p) => activeStoreCodes.has(p.storeCode))
+      : profiles;
+
     // Same rules as the API sync screen, so both agree on what's connected.
     const hasPlacesApiKey = Boolean(getGooglePlacesKey(gbpConn));
     const hasGbpOAuth = hasGoogleBusinessOAuth(gbpConn);
@@ -484,20 +497,29 @@ export async function getGmbOverviewAction(storeId?: number): Promise<{
     let totalReviews = 0;
     let totalUnrepliedReviews = 0;
     let weightedRatingSum = 0;
+    let ratedProfileCount = 0;
     const allPosts: { type: string; publishedAt: Date }[] = [];
 
-    for (const p of profiles) {
-      totalReviews += p.reviewsCount;
-      totalUnrepliedReviews += p.unrepliedReviews;
-      const numRating = p.rating ? Number(p.rating) : 4.9;
-      weightedRatingSum += numRating;
+    for (const p of scopedProfiles) {
+      const placeId = (p.googlePlaceId ?? "").trim();
+      const isPlaceholder =
+        !placeId || placeId.startsWith("ChIJ_sfd_") || placeId.includes("TGxokR");
+      if (!isPlaceholder) {
+        totalReviews += p.reviewsCount;
+        totalUnrepliedReviews += p.unrepliedReviews;
+        const numRating = p.rating ? Number(p.rating) : 0;
+        if (numRating > 0) {
+          weightedRatingSum += numRating;
+          ratedProfileCount++;
+        }
+      }
       if (p.posts) {
         allPosts.push(...p.posts.map((post) => ({ type: post.type, publishedAt: post.publishedAt })));
       }
     }
 
     const avgRating =
-      profiles.length > 0 ? Number((weightedRatingSum / profiles.length).toFixed(1)) : 4.9;
+      ratedProfileCount > 0 ? Number((weightedRatingSum / ratedProfileCount).toFixed(1)) : 0;
 
     allPosts.sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
     let daysSinceLastPost = 0;
