@@ -36,7 +36,7 @@ function stripHtml(html: string): string {
 export async function GET() {
   try {
     const [
-      locations,
+      branches,
       blogPosts,
       cmsPages,
       faqs,
@@ -46,7 +46,10 @@ export async function GET() {
       catalog,
       commonIssues,
     ] = await Promise.all([
-      prisma.locations.findMany({ where: { is_active: true }, orderBy: { id: "asc" } }),
+      prisma.storeBranch.findMany({
+        where: { isActive: true },
+        orderBy: [{ order: "asc" }, { id: "asc" }],
+      }),
       prisma.blogPost.findMany({
         where: { status: "Published" },
         include: { seo: true },
@@ -80,22 +83,19 @@ export async function GET() {
       md += `${settings.llmsCustomSummary.trim()}\n\n`;
     }
 
-    // 1. Business & Dedicated Store Locations
-    const visibleLocs = locations.filter((loc) => {
-      const geo = getGeoStoreByCode(loc.store_code);
-      return !matchesExcludedPath(geo ? `/locations/${geo.slug}` : "/locations", excludePaths);
-    });
-    if (visibleLocs.length > 0) {
-      md += `## 1. Store Locations in Philadelphia\n\n`;
-      for (const loc of visibleLocs) {
-        const geo = getGeoStoreByCode(loc.store_code);
-        md += `### ${geo?.name || loc.name}\n`;
+    // 1. Business & Dedicated Store Locations (from storeBranch)
+    if (branches.length > 0 && !matchesExcludedPath("/locations", excludePaths)) {
+      md += `## 1. Store Locations in Philadelphia (${branches.length} Active Branches)\n\n`;
+      for (const branch of branches) {
+        const geo = getGeoStoreById(branch.id);
+        md += `### ${branch.name}\n`;
         if (geo) md += `- Dedicated Page: ${BASE_URL}/locations/${geo.slug}\n`;
-        md += `- Address: ${loc.address}\n`;
-        md += `- Phone: ${loc.phone}\n`;
-        md += `- Hours: Mon–Sat: 10:00 AM – 7:00 PM | Sun: Closed\n`;
+        md += `- Address: ${branch.address}, ${branch.cityStateZip}\n`;
+        md += `- Phone: ${branch.phone}\n`;
+        md += `- Hours: ${branch.businessHours}\n`;
         if (geo) md += `- Transit: ${geo.transitNote}\n`;
-        md += `- Google Maps: ${loc.google_maps_url || geo?.gmbUrl || ""}\n\n`;
+        if (branch.gmbUrl) md += `- Google Maps: ${branch.gmbUrl}\n`;
+        md += `\n`;
       }
     }
 
