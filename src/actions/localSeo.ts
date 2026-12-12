@@ -237,6 +237,11 @@ export async function getGmbPostsAction(storeId?: number) {
   try {
     await ensureGmbSeedData();
 
+    const gbpConn = await prisma.apiConnector
+      .findUnique({ where: { id: "google-gbp" } })
+      .catch(() => null);
+    const hasGbpOAuth = hasGoogleBusinessOAuth(gbpConn) && Boolean(process.env.GOOGLE_GBP_LOCATION_NAME);
+
     const targetCode = storeId ? STORE_ID_TO_CODE[storeId] : undefined;
     const where = targetCode
       ? { profile: { storeCode: targetCode } }
@@ -264,10 +269,10 @@ export async function getGmbPostsAction(storeId?: number) {
       clicks: p.clicks,
     }));
 
-    return { success: true, posts: serialized };
+    return { success: true, posts: serialized, hasGbpOAuth };
   } catch (err: unknown) {
     console.error("Failed to fetch GMB posts:", err);
-    return { success: false, posts: [], error: err instanceof Error ? err.message : "Database error" };
+    return { success: false, posts: [], hasGbpOAuth: false, error: err instanceof Error ? err.message : "Database error" };
   }
 }
 

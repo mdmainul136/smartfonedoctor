@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { useStoreContext } from "@/lib/storeContext";
 import LocalSeoNav from "@/components/Dashboard/LocalSeoNav";
 import {
@@ -11,6 +12,7 @@ import {
   X,
   Trash2,
   CheckCircle2,
+  AlertCircle,
   MapPin,
   Tag,
   Megaphone,
@@ -19,7 +21,6 @@ import {
   Copy,
   Check,
   Search,
-  Store,
 } from "lucide-react";
 import {
   getGmbPostsAction,
@@ -38,6 +39,8 @@ export default function GmbPostsPage() {
 
   const [posts, setPosts] = useState<GmbPostItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasGbpOAuth, setHasGbpOAuth] = useState(false);
+  const [publishNotice, setPublishNotice] = useState<string | null>(null);
   const [showComposer, setShowComposer] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [copiedCoupon, setCopiedCoupon] = useState<string | null>(null);
@@ -52,13 +55,14 @@ export default function GmbPostsPage() {
     couponCode: "",
   });
 
-  // Load from PostgreSQL DB & sync with GMB
+  // Load from PostgreSQL DB & check real GBP OAuth status
   useEffect(() => {
     async function loadPosts() {
       setLoading(true);
       const res = await getGmbPostsAction();
       if (res.success && res.posts) {
         setPosts(res.posts);
+        setHasGbpOAuth(Boolean(res.hasGbpOAuth));
       }
       setLoading(false);
     }
@@ -129,6 +133,11 @@ export default function GmbPostsPage() {
 
     if (res.success && res.post) {
       setPosts((prev) => [res.post!, ...prev]);
+      setPublishNotice(
+        res.pushedLiveToGoogle
+          ? "Post published live to Google Business Profile and saved to PostgreSQL."
+          : "Post saved to PostgreSQL (DB only). Connect Google Business OAuth in API & Auto-Sync to push posts live to Google."
+      );
       setForm({
         type: "Update",
         title: "",
@@ -149,30 +158,44 @@ export default function GmbPostsPage() {
   return (
     <div className="flex-1 min-w-0 w-full px-4 sm:px-6 py-6 flex flex-col gap-6">
       {/* ── 1. HEADER ROW ── */}
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-xl font-bold text-gray-900">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-lg font-semibold text-gray-900 tracking-tight">
                 Google Business posts
               </h1>
-              <span className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                API &amp; DB Synced
-              </span>
+              {!loading && (
+                hasGbpOAuth ? (
+                  <span className="text-[11px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                    GBP API &amp; DB Synced
+                  </span>
+                ) : (
+                  <Link
+                    href="/admin/listings/api-sync"
+                    className="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 hover:bg-amber-100/70 px-2 py-0.5 rounded-full inline-flex items-center gap-1 transition-colors"
+                  >
+                    <AlertCircle className="w-3 h-3 text-amber-600" />
+                    DB Only · GBP OAuth Not Connected
+                  </Link>
+                )
+              )}
             </div>
-            <p className="text-xs text-gray-500 mt-1">
-              Updates and offers for your Google Business Profile.
+            <p className="text-xs text-gray-500 mt-0.5">
+              {hasGbpOAuth
+                ? "Updates and offers synced with your Google Business Profile."
+                : "Posts are stored in PostgreSQL and exposed to llms.txt; connect GBP OAuth to publish directly to Google."}
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setShowComposer(true)}
-              className="h-9 px-4 rounded-lg bg-[#009691] hover:bg-[#007f7b] text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+              className="h-8 px-3 rounded-lg bg-[#009691] hover:bg-[#007f7b] text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-3.5 h-3.5" />
               <span>New Google Post</span>
             </button>
           </div>
@@ -180,6 +203,19 @@ export default function GmbPostsPage() {
 
         {/* SUB NAVIGATION */}
         <LocalSeoNav />
+
+        {publishNotice && (
+          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-gray-200 bg-white text-xs text-gray-700">
+            <span>{publishNotice}</span>
+            <button
+              type="button"
+              onClick={() => setPublishNotice(null)}
+              className="text-gray-400 hover:text-gray-700 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* ── 2. FILTER & SEARCH CONTROLS ── */}
@@ -285,10 +321,16 @@ export default function GmbPostsPage() {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        <span>Live on Google</span>
-                      </span>
+                      {hasGbpOAuth ? (
+                        <span className="text-[11px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                          <span>Synced to Google</span>
+                        </span>
+                      ) : (
+                        <span className="text-[11px] font-medium text-gray-600 bg-gray-100 border border-gray-200 px-2 py-0.5 rounded-full">
+                          Saved in DB
+                        </span>
+                      )}
 
                       <button
                         type="button"
@@ -346,14 +388,18 @@ export default function GmbPostsPage() {
                       <Calendar className="w-3 h-3 text-gray-400" />
                       <time dateTime={post.publishedAt}>{post.publishedAt}</time>
                     </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Eye className="w-3 h-3 text-gray-400" />
-                      <span>{post.views} views</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <MousePointerClick className="w-3 h-3 text-gray-400" />
-                      <span>{post.clicks} clicks</span>
-                    </span>
+                    {hasGbpOAuth && (
+                      <>
+                        <span className="inline-flex items-center gap-1">
+                          <Eye className="w-3 h-3 text-gray-400" />
+                          <span>{post.views} views</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <MousePointerClick className="w-3 h-3 text-gray-400" />
+                          <span>{post.clicks} clicks</span>
+                        </span>
+                      </>
+                    )}
                   </div>
 
                   <a
@@ -431,7 +477,7 @@ export default function GmbPostsPage() {
                   className="h-7 px-2.5 rounded-md border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Sparkles className="w-3 h-3 text-[#009691]" />
-                  <span>Draft with AI</span>
+                  <span>Insert Template</span>
                 </button>
               </div>
 
