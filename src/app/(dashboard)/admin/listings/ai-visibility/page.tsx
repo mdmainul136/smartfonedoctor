@@ -338,35 +338,8 @@ export default function AiVisibilityPage() {
         href: "/admin/seo",
         actionLabel: "Edit Schema",
       },
-      {
-        id: "apis",
-        title: "External directory API credentials & citation sync",
-        detail: `${connectedApiCount}/${connectors.length} providers configured · ${listingMetrics.synced}/${listingMetrics.total} store citations synced`,
-        engine: "Directories",
-        badge:
-          connectedApiCount > 0
-            ? `${connectedApiCount} connected`
-            : "0 configured",
-        passed: connectedApiCount > 0 && listingMetrics.synced > 0,
-        href: "/admin/listings/api-sync",
-        actionLabel: connectedApiCount > 0 ? "Manage APIs" : "Connect APIs",
-      },
-      {
-        id: "ai-key",
-        title: "Live AI citation probe API key (Gemini or OpenAI)",
-        detail: techChecks.hasAiKey
-          ? `Configured (${
-              audit?.aiProviders.geminiConfigured ? "Gemini " : ""
-            }${audit?.aiProviders.openaiConfigured ? "OpenAI" : ""})`
-          : "Add GEMINI_API_KEY or OPENAI_API_KEY in Settings for live prompt testing",
-        engine: "Gemini / ChatGPT",
-        badge: techChecks.hasAiKey ? "API Ready" : "Key Needed",
-        passed: techChecks.hasAiKey,
-        href: "/admin/settings",
-        actionLabel: techChecks.hasAiKey ? "Settings" : "Add API Key",
-      },
     ];
-  }, [audit, techChecks, connectedApiCount, connectors.length, listingMetrics]);
+  }, [audit, techChecks]);
 
   const passedChecklistCount = checklistItems.filter((c) => c.passed).length;
 
@@ -762,15 +735,15 @@ export default function AiVisibilityPage() {
             good: audit ? audit.llmsTxt.ok : null,
           },
           {
-            label: "Directory listings claimed",
-            value: listingsLoading ? "—" : `${listingMetrics.synced}/${listingMetrics.total}`,
-            sub: `${connectedApiCount} of ${connectors.length} APIs connected`,
-            good: listingsLoading ? null : listingMetrics.synced === listingMetrics.total,
+            label: "GEO Neighborhoods",
+            value: `${neighborhoods.length}`,
+            sub: `${guardrails.length} verified brand facts`,
+            good: neighborhoods.length > 0,
           },
           {
             label: "Structured data types",
             value: audit ? `${audit.schema.types.length}` : "—",
-            sub: techChecks.hasAiKey ? "AI probe ready" : "Probe uses manual checks",
+            sub: audit && audit.schema.types.length > 0 ? "Detected in live HTML" : "Checking…",
             good: audit ? audit.schema.types.length > 0 : null,
           },
         ].map((card) => (
