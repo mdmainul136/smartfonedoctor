@@ -199,18 +199,19 @@ export async function GET(req: NextRequest) {
 
     // 5. Locations overview (/locations.md or /stores.md)
     if (!markdown && (rawPath === "locations" || rawPath === "stores")) {
-      const locations = await prisma.locations.findMany({ where: { is_active: true }, orderBy: { id: "asc" } });
+      const branches = await prisma.storeBranch.findMany({
+        where: { isActive: true },
+        orderBy: [{ order: "asc" }, { id: "asc" }],
+      });
       markdown += `# SmartFoneDoctor Store Locations in Philadelphia\n\n`;
-      markdown += `> 3 convenient repair labs across West Philadelphia and University City.\n\n`;
-      for (const loc of locations) {
-        const geo = getGeoStoreByCode(loc.store_code);
-        markdown += `## ${geo?.name || loc.name}\n\n`;
-        markdown += `- Dedicated Page: ${BASE_URL}/locations/${geo?.slug || "i/book-repair"}.md\n`;
-        markdown += `- Address: ${loc.address}\n`;
-        markdown += `- Neighborhood: ${loc.neighborhood || "Philadelphia, PA"}\n`;
-        markdown += `- Telephone: ${loc.phone}\n`;
-        markdown += `- Hours: Mon–Sat: 10:00 AM – 7:00 PM (Sun: Closed)\n`;
-        if (loc.google_maps_url) markdown += `- Google Maps Navigation: ${loc.google_maps_url}\n`;
+      markdown += `> ${branches.length} active repair location${branches.length === 1 ? "" : "s"} in Philadelphia, PA.\n\n`;
+      for (const branch of branches) {
+        markdown += `## ${branch.name}\n\n`;
+        markdown += `- Address: ${branch.address}, ${branch.cityStateZip}\n`;
+        markdown += `- Type: ${branch.type || "Repair Center"}\n`;
+        markdown += `- Telephone: ${branch.phone}\n`;
+        markdown += `- Hours: ${branch.businessHours}\n`;
+        if (branch.gmbUrl) markdown += `- Google Maps Navigation: ${branch.gmbUrl}\n`;
         markdown += `\n`;
       }
     }
