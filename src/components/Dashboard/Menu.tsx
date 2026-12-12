@@ -128,10 +128,10 @@ const Menu = () => {
   };
 
   return (
-    <nav aria-label="Main navigation" className="mt-4 flex flex-col gap-4">
+    <nav aria-label="Main navigation" className="mt-3 flex flex-col gap-3">
       {menuItems.map((section) => (
         <div className="flex flex-col gap-0.5" key={section.title}>
-          <span className="hidden lg:block px-2 pb-1 text-[11px] font-medium text-[#8a8a8a]">
+          <span className="hidden lg:block px-2 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#94a3b8]">
             {section.title}
           </span>
 
@@ -149,17 +149,17 @@ const Menu = () => {
                     key={item.label}
                     title={item.label}
                     aria-current={isActive ? "page" : undefined}
-                    className={`h-[34px] flex items-center justify-center lg:justify-start gap-2.5 px-2 rounded-[6px] text-[13px] transition-colors ${
+                    className={`h-[30px] flex items-center justify-center lg:justify-start gap-2 px-2 rounded-[5px] text-[12.5px] transition-colors ${
                       isActive
-                        ? "bg-[#eeeeee] text-[#111111] font-medium"
-                        : "text-[#5f6368] hover:bg-[#eeeeee]/60 hover:text-[#111111]"
+                        ? "bg-[#f0fdfa] text-[#0f172a] font-semibold border-l-2 border-[#009691] rounded-l-none"
+                        : "text-[#475569] hover:bg-[#f1f5f9] hover:text-[#0f172a]"
                     }`}
                   >
                     <Icon
-                      className={`w-4 h-4 shrink-0 ${
-                        isActive ? "text-[#111111]" : "text-[#6b6b6b]"
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        isActive ? "text-[#009691]" : "text-[#64748b]"
                       }`}
-                      strokeWidth={1.6}
+                      strokeWidth={1.75}
                       aria-hidden="true"
                     />
                     <span className="hidden lg:block truncate">{item.label}</span>
@@ -178,13 +178,13 @@ const Menu = () => {
                     prefetch={canPrefetch(item.href) ? undefined : false}
                     title={item.label}
                     aria-label={item.label}
-                    className={`lg:hidden h-[34px] flex items-center justify-center px-2 rounded-[6px] transition-colors ${
+                    className={`lg:hidden h-[30px] flex items-center justify-center px-2 rounded-[5px] transition-colors ${
                       groupActive
-                        ? "bg-[#eeeeee] text-[#111111]"
-                        : "text-[#5f6368] hover:bg-[#eeeeee]/60"
+                        ? "bg-[#f0fdfa] text-[#009691]"
+                        : "text-[#475569] hover:bg-[#f1f5f9]"
                     }`}
                   >
-                    <Icon className="w-4 h-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                    <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   </Link>
 
                   {/* Expandable button for lg+ */}
@@ -192,22 +192,22 @@ const Menu = () => {
                     type="button"
                     onClick={() => toggleGroup(item.label)}
                     aria-expanded={isOpen}
-                    className={`hidden lg:flex h-[34px] items-center gap-2.5 px-2 rounded-[6px] text-[13px] transition-colors text-left cursor-pointer ${
+                    className={`hidden lg:flex h-[30px] items-center gap-2 px-2 rounded-[5px] text-[12.5px] transition-colors text-left cursor-pointer ${
                       groupActive
-                        ? "text-[#111111] font-medium"
-                        : "text-[#5f6368] hover:bg-[#eeeeee]/60 hover:text-[#111111]"
+                        ? "text-[#0f172a] font-semibold"
+                        : "text-[#475569] hover:bg-[#f1f5f9] hover:text-[#0f172a]"
                     }`}
                   >
                     <Icon
-                      className={`w-4 h-4 shrink-0 ${
-                        groupActive ? "text-[#111111]" : "text-[#6b6b6b]"
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        groupActive ? "text-[#009691]" : "text-[#64748b]"
                       }`}
-                      strokeWidth={1.6}
+                      strokeWidth={1.75}
                       aria-hidden="true"
                     />
                     <span className="flex-1 truncate">{item.label}</span>
                     <ChevronDown
-                      className={`w-3.5 h-3.5 text-[#6b6b6b] transition-transform ${
+                      className={`w-3.5 h-3.5 text-[#94a3b8] transition-transform ${
                         isOpen ? "rotate-180" : ""
                       }`}
                       aria-hidden="true"
@@ -215,7 +215,7 @@ const Menu = () => {
                   </button>
 
                   {isOpen && (
-                    <ul className="hidden lg:flex flex-col ml-[17px] pl-2.5 border-l border-[#e5e7eb] mt-0.5 mb-1 gap-0.5">
+                    <ul className="hidden lg:flex flex-col ml-[15px] pl-2 border-l border-[#e2e8f0] mt-0.5 mb-1 gap-0.5">
                       {item.children.map((child) => {
                         const childActive = pathname === child.href;
                         return (
@@ -224,10 +224,10 @@ const Menu = () => {
                               href={child.href}
                               prefetch={canPrefetch(child.href) ? undefined : false}
                               aria-current={childActive ? "page" : undefined}
-                              className={`h-[30px] flex items-center px-2 rounded-[5px] text-[13px] transition-colors ${
+                              className={`h-[27px] flex items-center px-2 rounded-[4px] text-[12px] transition-colors ${
                                 childActive
-                                  ? "bg-[#eeeeee] text-[#111111] font-medium"
-                                  : "text-[#5f6368] hover:text-[#111111] hover:bg-[#eeeeee]/50"
+                                  ? "bg-[#f0fdfa] text-[#0f766e] font-semibold"
+                                  : "text-[#64748b] hover:text-[#0f172a] hover:bg-[#f1f5f9]"
                               }`}
                             >
                               <span className="truncate">{child.label}</span>
@@ -255,13 +255,13 @@ export function MenuFooter() {
       href="/settings"
       title="Settings"
       aria-current={isActive ? "page" : undefined}
-      className={`h-[34px] flex items-center justify-center lg:justify-start gap-2.5 px-2 rounded-[6px] text-[13px] transition-colors ${
+      className={`h-[30px] flex items-center justify-center lg:justify-start gap-2 px-2 rounded-[5px] text-[12.5px] transition-colors ${
         isActive
-          ? "bg-[#eeeeee] text-[#111111] font-medium"
-          : "text-[#5f6368] hover:bg-[#eeeeee]/60 hover:text-[#111111]"
+          ? "bg-[#f0fdfa] text-[#0f172a] font-semibold border-l-2 border-[#009691] rounded-l-none"
+          : "text-[#475569] hover:bg-[#f1f5f9] hover:text-[#0f172a]"
       }`}
     >
-      <Settings className="w-4 h-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+      <Settings className={`w-3.5 h-3.5 shrink-0 ${isActive ? "text-[#009691]" : "text-[#64748b]"}`} strokeWidth={1.75} aria-hidden="true" />
       <span className="hidden lg:block">Settings</span>
     </Link>
   );

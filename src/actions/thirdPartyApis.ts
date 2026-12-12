@@ -9,6 +9,8 @@ import { Prisma, enum_reviews_source, enum_reviews_store } from "@prisma/client"
 import {
   INITIAL_API_CONNECTORS,
   INITIAL_DIRECTORIES,
+  MAINSTREAM_CONNECTOR_IDS,
+  MAINSTREAM_DIRECTORY_IDS,
   createUnverifiedStores,
   type ApiConnector,
   type DirectoryListing,
@@ -335,7 +337,12 @@ export async function getApiConnectorsAction(): Promise<{
     const rows = await prisma.apiConnector.findMany({
       orderBy: { createdAt: "asc" },
     });
-    return { success: true, connectors: rows.map(mapConnectorRow) };
+    return {
+      success: true,
+      connectors: rows
+        .filter((r) => MAINSTREAM_CONNECTOR_IDS.has(r.id))
+        .map(mapConnectorRow),
+    };
   } catch (err: unknown) {
     console.error("Failed to fetch API connectors:", err);
     return {
@@ -824,7 +831,12 @@ export async function getDirectoryListingsAction(): Promise<{
     const rows = await prisma.directoryListing.findMany({
       orderBy: { overallNapMatch: "desc" },
     });
-    return { success: true, directories: rows.map(mapDirectoryRow) };
+    return {
+      success: true,
+      directories: rows
+        .filter((r) => MAINSTREAM_DIRECTORY_IDS.has(r.id))
+        .map(mapDirectoryRow),
+    };
   } catch (err: unknown) {
     console.error("Failed to fetch directory listings:", err);
     return {
