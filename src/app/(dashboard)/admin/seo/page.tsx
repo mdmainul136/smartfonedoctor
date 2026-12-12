@@ -883,15 +883,15 @@ export default function SeoManagerPage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-gray-100">
-              <div>
+              <div className="min-w-0">
                 <label className="text-xs font-bold text-gray-700 block mb-1">Default Social Share Image (OG Image)</label>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   <input
                     type="text"
                     value={settings.defaultOgImage || ""}
                     onChange={(e) => setSettings({ ...settings, defaultOgImage: e.target.value })}
                     placeholder="/logo-png.jpg"
-                    className="flex-1 h-9 px-3 rounded-lg border border-gray-300 text-xs font-semibold focus:outline-none focus:border-[#009691]"
+                    className="min-w-0 flex-1 h-9 px-3 rounded-lg border border-gray-300 text-xs font-semibold focus:outline-none focus:border-[#009691]"
                   />
                   <button
                     type="button"
@@ -900,7 +900,7 @@ export default function SeoManagerPage() {
                     title="Choose from Media Library"
                   >
                     <ImageIcon className="w-3.5 h-3.5 text-[#009691]" />
-                    <span className="hidden sm:inline">Media Library</span>
+                    <span className="hidden sm:inline">Media</span>
                   </button>
                   {settings.defaultOgImage && (
                     <div className="w-9 h-9 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden shrink-0">
@@ -933,15 +933,15 @@ export default function SeoManagerPage() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
+                <div className="min-w-0">
                   <label className="text-xs font-bold text-gray-700 block mb-1">Primary Website Logo URL</label>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <input
                       type="text"
                       value={settings.logoUrl || ""}
                       onChange={(e) => setSettings({ ...settings, logoUrl: e.target.value })}
                       placeholder="/logo-png.jpg"
-                      className="flex-1 h-9 px-3 rounded-lg border border-gray-300 text-xs font-semibold focus:outline-none focus:border-[#009691]"
+                      className="min-w-0 flex-1 h-9 px-3 rounded-lg border border-gray-300 text-xs font-semibold focus:outline-none focus:border-[#009691]"
                     />
                     <button
                       type="button"
@@ -950,7 +950,7 @@ export default function SeoManagerPage() {
                       title="Choose from Media Library"
                     >
                       <ImageIcon className="w-3.5 h-3.5 text-[#009691]" />
-                      <span className="hidden sm:inline">Media Library</span>
+                      <span className="hidden sm:inline">Media</span>
                     </button>
                     {settings.logoUrl && (
                       <div className="w-9 h-9 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden shrink-0">
@@ -961,15 +961,15 @@ export default function SeoManagerPage() {
                   </div>
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <label className="text-xs font-bold text-gray-700 block mb-1">Dark / Transparent Logo URL</label>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <input
                       type="text"
                       value={settings.logoDarkUrl || ""}
                       onChange={(e) => setSettings({ ...settings, logoDarkUrl: e.target.value })}
                       placeholder="/logo-transparent.png"
-                      className="flex-1 h-9 px-3 rounded-lg border border-gray-300 text-xs font-semibold focus:outline-none focus:border-[#009691]"
+                      className="min-w-0 flex-1 h-9 px-3 rounded-lg border border-gray-300 text-xs font-semibold focus:outline-none focus:border-[#009691]"
                     />
                     <button
                       type="button"
@@ -978,7 +978,7 @@ export default function SeoManagerPage() {
                       title="Choose from Media Library"
                     >
                       <ImageIcon className="w-3.5 h-3.5 text-[#009691]" />
-                      <span className="hidden sm:inline">Media Library</span>
+                      <span className="hidden sm:inline">Media</span>
                     </button>
                     {settings.logoDarkUrl && (
                       <div className="w-9 h-9 rounded-lg border border-gray-700 bg-gray-900 flex items-center justify-center overflow-hidden shrink-0">
@@ -989,15 +989,15 @@ export default function SeoManagerPage() {
                   </div>
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <label className="text-xs font-bold text-gray-700 block mb-1">Browser Favicon URL (.ico / .png)</label>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <input
                       type="text"
                       value={settings.faviconUrl || ""}
                       onChange={(e) => setSettings({ ...settings, faviconUrl: e.target.value })}
                       placeholder="/favicon.ico"
-                      className="flex-1 h-9 px-3 rounded-lg border border-gray-300 text-xs font-semibold focus:outline-none focus:border-[#009691]"
+                      className="min-w-0 flex-1 h-9 px-3 rounded-lg border border-gray-300 text-xs font-semibold focus:outline-none focus:border-[#009691]"
                     />
                     <button
                       type="button"
@@ -1006,7 +1006,7 @@ export default function SeoManagerPage() {
                       title="Choose from Media Library"
                     >
                       <ImageIcon className="w-3.5 h-3.5 text-[#009691]" />
-                      <span className="hidden sm:inline">Media Library</span>
+                      <span className="hidden sm:inline">Media</span>
                     </button>
                     {settings.faviconUrl && (
                       <div className="w-9 h-9 rounded-lg border border-gray-200 bg-white flex items-center justify-center shrink-0">
@@ -1017,15 +1017,15 @@ export default function SeoManagerPage() {
                   </div>
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <label className="text-xs font-bold text-gray-700 block mb-1">Apple Touch Icon URL</label>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <input
                       type="text"
                       value={settings.appleTouchIcon || ""}
                       onChange={(e) => setSettings({ ...settings, appleTouchIcon: e.target.value })}
                       placeholder="/logo-png.jpg"
-                      className="flex-1 h-9 px-3 rounded-lg border border-gray-300 text-xs font-semibold focus:outline-none focus:border-[#009691]"
+                      className="min-w-0 flex-1 h-9 px-3 rounded-lg border border-gray-300 text-xs font-semibold focus:outline-none focus:border-[#009691]"
                     />
                     <button
                       type="button"
@@ -1034,7 +1034,7 @@ export default function SeoManagerPage() {
                       title="Choose from Media Library"
                     >
                       <ImageIcon className="w-3.5 h-3.5 text-[#009691]" />
-                      <span className="hidden sm:inline">Media Library</span>
+                      <span className="hidden sm:inline">Media</span>
                     </button>
                     {settings.appleTouchIcon && (
                       <div className="w-9 h-9 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden shrink-0">
