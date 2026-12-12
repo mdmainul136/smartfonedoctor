@@ -1644,8 +1644,15 @@ export default function SeoManagerPage() {
             </div>
           </div>
 
+          {/* ADVANCED OVERRIDES & LIVE PREVIEW (collapsed by default for clean UX) */}
+          <details className="group border border-gray-200 rounded-xl bg-gray-50/30">
+            <summary className="px-4 py-3 text-xs font-semibold text-gray-800 cursor-pointer select-none flex items-center justify-between hover:bg-gray-50 rounded-xl">
+              <span>Advanced Rules, Manual Overrides &amp; Live robots.txt Preview</span>
+              <span className="text-[11px] font-normal text-gray-500 group-open:hidden">Click to expand</span>
+            </summary>
+            <div className="px-4 pb-4 pt-2 space-y-5 border-t border-gray-100">
           {/* PANEL 1: ROBOTS.TXT INCLUDE / EXCLUDE & CUSTOM DIRECTIVES */}
-          <div className="p-4 rounded-xl border border-gray-200 bg-gray-50/40 space-y-4">
+          <div className="p-4 rounded-xl border border-gray-200 bg-white space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h4 className="text-xs font-bold text-gray-900">
@@ -1860,6 +1867,8 @@ export default function SeoManagerPage() {
               }
             </pre>
           </div>
+            </div>
+          </details>
 
           <div className="flex justify-end pt-2 border-t border-gray-100">
             <button

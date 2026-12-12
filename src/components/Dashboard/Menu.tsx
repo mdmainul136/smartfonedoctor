@@ -115,6 +115,29 @@ const Menu = () => {
     "Directory listings": inListings,
   });
 
+  // Top-level sidebar sections: keep "Store" and the active section open by default.
+  const activeSection =
+    menuItems.find((sec) =>
+      sec.items.some(
+        (it) =>
+          pathname === it.href ||
+          it.children?.some((c) => pathname === c.href)
+      )
+    )?.title ?? "Store";
+
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({
+    Store: true,
+    [activeSection]: true,
+  });
+
+  useEffect(() => {
+    setOpenSections((prev) => ({ ...prev, [activeSection]: true }));
+  }, [activeSection]);
+
+  const toggleSection = (title: string) => {
+    setOpenSections((prev) => ({ ...prev, [title]: !prev[title] }));
+  };
+
   useEffect(() => {
     if (inListings) {
       setOpenGroups((prev) => ({ ...prev, "Directory listings": true }));
@@ -128,13 +151,25 @@ const Menu = () => {
   };
 
   return (
-    <nav aria-label="Main navigation" className="mt-3 flex flex-col gap-3">
-      {menuItems.map((section) => (
-        <div className="flex flex-col gap-0.5" key={section.title}>
-          <span className="hidden lg:block px-2 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#94a3b8]">
-            {section.title}
-          </span>
+    <nav aria-label="Main navigation" className="mt-3 flex flex-col gap-2">
+      {menuItems.map((section) => {
+        const sectionOpen = openSections[section.title] ?? false;
+        return (
+          <div className="flex flex-col gap-0.5" key={section.title}>
+            <button
+              type="button"
+              onClick={() => toggleSection(section.title)}
+              aria-expanded={sectionOpen}
+              className="hidden lg:flex items-center justify-between px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#94a3b8] hover:text-[#475569] transition-colors cursor-pointer"
+            >
+              <span>{section.title}</span>
+              <ChevronDown
+                className={`w-3 h-3 transition-transform ${sectionOpen ? "rotate-180" : ""}`}
+                aria-hidden="true"
+              />
+            </button>
 
+            <div className={`${sectionOpen ? "flex" : "flex lg:hidden"} flex-col gap-0.5`}>
           {section.items
             .filter((item) => item.visible.includes(role))
             .map((item) => {
@@ -240,8 +275,10 @@ const Menu = () => {
                 </div>
               );
             })}
-        </div>
-      ))}
+            </div>
+          </div>
+        );
+      })}
     </nav>
   );
 };
