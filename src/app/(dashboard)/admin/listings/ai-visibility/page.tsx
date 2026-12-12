@@ -36,7 +36,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 
-type AiTab = "overview" | "neighborhoods" | "schema-crawlers" | "guardrails";
+type AiTab = "overview" | "neighborhoods" | "guardrails";
 type StudioArtifact = "jsonld" | "llms" | "robots";
 
 interface GeoNeighborhood {
@@ -293,11 +293,8 @@ export default function AiVisibilityPage() {
         engine: "All AI Crawlers",
         badge: audit?.robots.ok ? `HTTP ${audit.robots.status}` : "Unverified",
         passed: techChecks.robotsOk,
+        href: "/robots.txt",
         actionLabel: "View robots.txt",
-        onClick: () => {
-          setActiveArtifact("robots");
-          setActiveTab("schema-crawlers");
-        },
       },
       {
         id: "llms",
@@ -310,11 +307,8 @@ export default function AiVisibilityPage() {
         engine: "LLMs & Agents",
         badge: audit?.llmsTxt.ok ? `HTTP ${audit.llmsTxt.status}` : "Unverified",
         passed: techChecks.llmsOk,
+        href: "/llms.txt",
         actionLabel: "View /llms.txt",
-        onClick: () => {
-          setActiveArtifact("llms");
-          setActiveTab("schema-crawlers");
-        },
       },
       {
         id: "sitemap",
@@ -341,11 +335,8 @@ export default function AiVisibilityPage() {
         engine: "Google & Rich Results",
         badge: `${audit?.schema.types.length ?? 0} types`,
         passed: techChecks.schemaOk,
-        actionLabel: "Inspect JSON-LD",
-        onClick: () => {
-          setActiveArtifact("jsonld");
-          setActiveTab("schema-crawlers");
-        },
+        href: "/admin/seo",
+        actionLabel: "Edit Schema",
       },
       {
         id: "apis",
@@ -696,7 +687,6 @@ export default function AiVisibilityPage() {
                 : neighborhoods.filter((n) => n.storeId === selectedStoreId)
               ).length,
             },
-            { key: "schema-crawlers" as AiTab, label: "Schema & crawlers" },
             { key: "guardrails" as AiTab, label: "Brand facts", count: guardrails.length },
           ].map((tab) => {
             const isActive = activeTab === tab.key;
@@ -866,23 +856,13 @@ export default function AiVisibilityPage() {
                       {item.badge}
                     </span>
 
-                    {item.href ? (
-                      <Link
-                        href={item.href}
-                        target={item.href.endsWith(".xml") ? "_blank" : undefined}
-                        className="h-7 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-[#111111] inline-flex items-center gap-1 transition-colors"
-                      >
-                        <span>{item.actionLabel}</span>
-                      </Link>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={item.onClick}
-                        className="h-7 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-[#111111] inline-flex items-center gap-1 transition-colors cursor-pointer"
-                      >
-                        <span>{item.actionLabel}</span>
-                      </button>
-                    )}
+                    <Link
+                      href={item.href}
+                      target={item.href.endsWith(".xml") || item.href.endsWith(".txt") ? "_blank" : undefined}
+                      className="h-7 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-[#111111] inline-flex items-center gap-1 transition-colors"
+                    >
+                      <span>{item.actionLabel}</span>
+                    </Link>
                   </div>
                 </div>
               ))}
@@ -906,13 +886,12 @@ export default function AiVisibilityPage() {
                       Real HTTP checks against {audit?.siteUrl || "smartfonedoctor.com"}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("schema-crawlers")}
-                    className="text-xs font-semibold text-[#111111] hover:underline cursor-pointer shrink-0"
+                  <Link
+                    href="/admin/seo"
+                    className="text-xs font-semibold text-[#009691] hover:underline shrink-0"
                   >
-                    Inspect files →
-                  </button>
+                    Manage in SEO →
+                  </Link>
                 </div>
 
                 <div className="p-5 flex flex-col gap-4">
@@ -1122,250 +1101,6 @@ export default function AiVisibilityPage() {
               </div>
             </section>
           </div>
-
-          {/* Related work lives on its own screens; link instead of duplicating it here */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {[
-              {
-                href: "/admin/local-seo/posts",
-                title: "Google Business posts",
-                body: "Fresh posts and offers are one of the signals Gemini and Google read.",
-              },
-              {
-                href: "/admin/listings/catalog",
-                title: "Claim missing listings",
-                body: `${listingMetrics.total - listingMetrics.synced} directories still to claim. Assistants cite these.`,
-              },
-            ].map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                className="bg-white border border-[#e8e8e8] rounded-[8px] px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#fafafa] transition-colors"
-              >
-                <span className="min-w-0">
-                  <span className="block text-[13px] font-medium text-[#111111]">{l.title}</span>
-                  <span className="block text-[12px] text-[#5f6368]">{l.body}</span>
-                </span>
-                <ChevronRight className="w-4 h-4 text-[#9ca3af] shrink-0" aria-hidden="true" />
-              </Link>
-            ))}
-          </div>
-
-          {/* Are assistants recommending us? Works with or without an AI API key. */}
-          <section aria-label="AI assistant checks" className="bg-white border border-[#e8e8e8] rounded-[8px] overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#e5e7eb] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h2 className="text-[14px] font-semibold text-[#111111]">
-                  Are assistants recommending us?
-                  <span className="ml-2 text-[12px] font-normal text-[#5f6368] tabular-nums">
-                    {citedCount} of {checkedCount} checked mention us
-                  </span>
-                </h2>
-                <p className="text-[12px] text-[#5f6368]">
-                  Ask each question the way a customer would, then record whether SmartFoneDoctor came up.
-                </p>
-              </div>
-              {!techChecks.hasAiKey && (
-                <Link
-                  href="/settings"
-                  className="text-[12px] text-[#5f6368] hover:text-[#111111] underline underline-offset-2 shrink-0"
-                >
-                  Add an AI key to run these automatically
-                </Link>
-              )}
-            </div>
-
-            <div className="px-4 py-3 border-b border-[#f2f2f2] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {["All", "Screen repair", "Console HDMI", "Battery & port", "Open hours"].map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setPromptCategory(cat)}
-                    className={`h-[26px] px-2.5 rounded-[5px] text-[12px] transition-colors cursor-pointer ${
-                      promptCategory === cat
-                        ? "bg-[#eeeeee] text-[#111111] font-medium"
-                        : "text-[#5f6368] hover:text-[#111111]"
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
-              <form
-                className="flex items-center gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void handleSaveCustomPrompt();
-                }}
-              >
-                <input
-                  type="text"
-                  value={newPromptText}
-                  onChange={(e) => setNewPromptText(e.target.value)}
-                  placeholder="Add a customer question…"
-                  aria-label="New question to track"
-                  className="h-[30px] w-64 max-w-full px-2.5 rounded-[6px] border border-[#d1d5db] text-[12px] bg-white focus:outline-none focus:border-[#111111]"
-                />
-                <button
-                  type="submit"
-                  disabled={isAddingPrompt || !newPromptText.trim()}
-                  className="h-[30px] px-3 rounded-[6px] border border-[#d1d5db] bg-white hover:bg-[#f9fafb] text-[12px] font-medium text-[#111111] cursor-pointer disabled:opacity-50"
-                >
-                  Add
-                </button>
-              </form>
-            </div>
-
-            {techChecks.hasAiKey && (
-              <div className="px-4 py-3 border-b border-[#f2f2f2] flex flex-col sm:flex-row gap-2">
-                <input
-                  type="text"
-                  value={probeQuery}
-                  onChange={(e) => setProbeQuery(e.target.value)}
-                  placeholder="Ask any question, e.g. same-day iPhone screen repair near 52nd St"
-                  aria-label="Question to ask the AI"
-                  className="flex-1 h-[32px] px-2.5 rounded-[6px] border border-[#d1d5db] text-[13px] bg-white focus:outline-none focus:border-[#111111]"
-                />
-                <button
-                  type="button"
-                  onClick={() => void handleRunLiveProbe()}
-                  disabled={isProbing}
-                  className="h-[32px] px-3 rounded-[6px] bg-[#111111] hover:bg-[#222222] text-white text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 shrink-0"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isProbing ? "animate-spin" : ""}`} aria-hidden="true" />
-                  {isProbing
-                    ? "Asking…"
-                    : `Ask ${audit?.aiProviders.geminiConfigured ? "Gemini" : "OpenAI"}`}
-                </button>
-              </div>
-            )}
-
-            {probeResult && (
-              <div className="px-4 py-3 border-b border-[#f2f2f2] flex flex-col gap-2">
-                {probeResult.success ? (
-                  <>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
-                      <span className={probeResult.cited ? "text-[#15803d] font-medium" : "text-[#b45309] font-medium"}>
-                        {probeResult.cited ? "Mentioned" : "Not mentioned"} · {probeResult.citationRank}
-                      </span>
-                      <span className="text-[#5f6368]">
-                        {probeResult.engine} · {probeResult.verifiedAt}
-                      </span>
-                    </div>
-                    <p className="p-3 rounded-[6px] bg-[#f9fafb] border border-[#eeeeee] text-[13px] text-[#111111] leading-relaxed whitespace-pre-wrap">
-                      {probeResult.generatedAnswer}
-                    </p>
-                    {probeResult.sourcesReferenced.length > 0 && (
-                      <p className="text-[12px] text-[#5f6368]">
-                        Sources: {probeResult.sourcesReferenced.join(", ")}
-                      </p>
-                    )}
-                  </>
-                ) : (
-                  <p className="text-[12px] text-[#92400e]">
-                    {probeResult.citationRank}: {probeResult.error}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {filteredPrompts.length === 0 ? (
-              <div className="px-4 py-8 text-center text-[13px] text-[#5f6368]">
-                {isLoadingDb ? "Loading questions…" : "No questions in this category yet."}
-              </div>
-            ) : (
-              <ul className="divide-y divide-[#f2f2f2]">
-                {filteredPrompts.map((p) => {
-                  const q = encodeURIComponent(p.query);
-                  const status = p.verifiedStatus;
-                  const askLink =
-                    "h-[26px] px-2 rounded-[5px] text-[12px] text-[#5f6368] hover:text-[#111111] hover:bg-[#f3f4f6] inline-flex items-center gap-1";
-                  return (
-                    <li key={p.id} className="px-4 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="text-[13px] text-[#111111]">&ldquo;{p.query}&rdquo;</p>
-                        <p className="text-[12px] text-[#5f6368]">
-                          {p.category} ·{" "}
-                          <span
-                            className={
-                              status === "Cited"
-                                ? "text-[#15803d]"
-                                : status === "Not Cited"
-                                ? "text-[#b45309]"
-                                : ""
-                            }
-                          >
-                            {status === "Cited"
-                              ? "Mentions us"
-                              : status === "Not Cited"
-                              ? "Doesn't mention us"
-                              : "Not checked yet"}
-                          </span>
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1 shrink-0">
-                        <a href={`https://chatgpt.com/?q=${q}`} target="_blank" rel="noreferrer" className={askLink}>
-                          ChatGPT <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                        </a>
-                        <a href={`https://www.perplexity.ai/search?q=${q}`} target="_blank" rel="noreferrer" className={askLink}>
-                          Perplexity <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                        </a>
-                        <a href={`https://www.google.com/search?q=${q}`} target="_blank" rel="noreferrer" className={askLink}>
-                          Google <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                        </a>
-                        {techChecks.hasAiKey && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setProbeQuery(p.query);
-                              void handleRunLiveProbe(p.query, p.id);
-                            }}
-                            className={`${askLink} cursor-pointer`}
-                          >
-                            <RefreshCw className="w-3 h-3" aria-hidden="true" /> Run
-                          </button>
-                        )}
-                        <span className="w-px h-4 bg-[#e5e7eb] mx-1" aria-hidden="true" />
-                        <button
-                          type="button"
-                          aria-pressed={status === "Cited"}
-                          onClick={() => void handleMarkPrompt(p.id, "Cited")}
-                          className={`h-[26px] px-2 rounded-[5px] text-[12px] cursor-pointer border ${
-                            status === "Cited"
-                              ? "bg-[#f0fdf4] border-[#bbf7d0] text-[#15803d] font-medium"
-                              : "border-[#e5e7eb] text-[#5f6368] hover:text-[#111111]"
-                          }`}
-                        >
-                          Mentioned
-                        </button>
-                        <button
-                          type="button"
-                          aria-pressed={status === "Not Cited"}
-                          onClick={() => void handleMarkPrompt(p.id, "Not Cited")}
-                          className={`h-[26px] px-2 rounded-[5px] text-[12px] cursor-pointer border ${
-                            status === "Not Cited"
-                              ? "bg-[#fffbeb] border-[#fde68a] text-[#92400e] font-medium"
-                              : "border-[#e5e7eb] text-[#5f6368] hover:text-[#111111]"
-                          }`}
-                        >
-                          Not mentioned
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeletePrompt(p.id)}
-                          aria-label="Delete question"
-                          className="p-1 text-[#9ca3af] hover:text-[#b91c1c] cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
         </div>
       )}
 
@@ -1529,245 +1264,7 @@ export default function AiVisibilityPage() {
       )}
 
       {/* ===================================================================
-          TAB 3: SCHEMA & LIVE AI CRAWLER FILES
-      =================================================================== */}
-      {activeTab === "schema-crawlers" && (
-        <section
-          aria-label="Schema and crawler directives"
-          className="bg-white border border-[#e8e8e8] rounded-[8px] overflow-hidden"
-        >
-          <div className="px-5 py-3.5 border-b border-[#f2f2f2] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white">
-            <div className="flex flex-wrap items-center gap-2">
-              {[
-                { id: "jsonld" as StudioArtifact, label: "1. Live JSON-LD Schema" },
-                { id: "llms" as StudioArtifact, label: "2. Live /llms.txt" },
-                { id: "robots" as StudioArtifact, label: "3. Live /robots.txt" },
-              ].map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveArtifact(item.id)}
-                  className={`h-8 px-3.5 rounded-[6px] text-xs font-semibold cursor-pointer transition-all ${
-                    activeArtifact === item.id
-                      ? "bg-[#111111] text-white "
-                      : "bg-slate-100 text-[#5f6368] hover:text-[#111111] hover:bg-slate-200/60"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void runLiveAudit(true)}
-                disabled={isScanning}
-                className="h-8 px-4 rounded-[6px] bg-[#111111] hover:bg-[#222222] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all  disabled:opacity-60"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isScanning ? "animate-spin" : ""}`} />
-                <span>{isScanning ? "Checking…" : "Re-check site"}</span>
-              </button>
-            </div>
-          </div>
-
-          {activeArtifact === "jsonld" && (
-            <div className="p-5 flex flex-col gap-3.5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-[14px] font-semibold text-[#111111]">
-                    {audit?.schema.sampleJsonLd
-                      ? "Live JSON-LD Extracted from smartfonedoctor.com"
-                      : `Generated Store JSON-LD (${storeShortName})`}
-                  </h3>
-                  <p className="text-xs text-[#5f6368] font-medium">
-                    Detected @types: {audit?.schema.types.join(", ") || "Pending live check"}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => copyCode("jsonld", displayedJsonLd)}
-                  className="h-8 px-3 rounded-[6px] border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-[#111111] inline-flex items-center gap-1.5 cursor-pointer transition-colors self-start sm:self-auto"
-                >
-                  {copiedKey === "jsonld" ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-[#111111]" aria-hidden="true" />
-                      <span className="text-[#111111]">Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5 text-[#5f6368]" aria-hidden="true" />
-                      <span>Copy JSON-LD</span>
-                    </>
-                  )}
-                </button>
-              </div>
-              <pre className="p-4 rounded-[6px] bg-slate-50 border border-[#e8e8e8] text-xs font-mono text-slate-800 overflow-x-auto leading-relaxed max-h-[420px]">
-                {displayedJsonLd}
-              </pre>
-            </div>
-          )}
-
-          {activeArtifact === "llms" && (
-            <div className="p-5 flex flex-col gap-3.5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-[14px] font-semibold text-[#111111]">
-                    Live /llms.txt (HTTP {audit?.llmsTxt.status || "—"} ·{" "}
-                    {audit?.llmsTxt.bytes.toLocaleString() ?? 0} bytes)
-                  </h3>
-                  <p className="text-xs text-[#5f6368] font-medium">
-                    Fetched live from {audit?.siteUrl || "https://smartfonedoctor.com"}/llms.txt
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 self-start sm:self-auto">
-                  <a
-                    href="/llms.txt"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="h-8 px-3 rounded-[6px] border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
-                  >
-                    <span>Open live</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => copyCode("llms", displayedLlmsTxt)}
-                    className="h-8 px-3 rounded-[6px] border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-[#111111] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                  >
-                    {copiedKey === "llms" ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-[#111111]" aria-hidden="true" />
-                        <span className="text-[#111111]">Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5 text-[#5f6368]" aria-hidden="true" />
-                        <span>Copy /llms.txt</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-              <pre className="p-4 rounded-[6px] bg-slate-50 border border-[#e8e8e8] text-xs font-mono text-slate-800 overflow-x-auto whitespace-pre-wrap leading-relaxed max-h-[420px]">
-                {displayedLlmsTxt}
-              </pre>
-            </div>
-          )}
-
-          {activeArtifact === "robots" && (
-            <div className="p-5 flex flex-col gap-3.5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-[14px] font-semibold text-[#111111]">
-                    Live /robots.txt (HTTP {audit?.robots.status || "—"})
-                  </h3>
-                  <p className="text-xs text-[#5f6368] font-medium">
-                    Fetched live from {audit?.siteUrl || "https://smartfonedoctor.com"}/robots.txt
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 self-start sm:self-auto">
-                  <a
-                    href="/robots.txt"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="h-8 px-3 rounded-[6px] border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5"
-                  >
-                    <span>Open live</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => copyCode("robots", displayedRobotsTxt)}
-                    className="h-8 px-3 rounded-[6px] border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 hover:text-[#111111] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                  >
-                    {copiedKey === "robots" ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-[#111111]" aria-hidden="true" />
-                        <span className="text-[#111111]">Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5 text-[#5f6368]" aria-hidden="true" />
-                        <span>Copy robots.txt</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-              <pre className="p-4 rounded-[6px] bg-slate-50 border border-[#e8e8e8] text-xs font-mono text-slate-800 overflow-x-auto whitespace-pre-wrap leading-relaxed max-h-[420px]">
-                {displayedRobotsTxt}
-              </pre>
-            </div>
-          )}
-
-          {/* Knowledge Graph Entity Identifiers */}
-          <div className="p-5 border-t border-[#f2f2f2] bg-slate-50/40 flex flex-col gap-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h3 className="text-[14px] font-semibold text-[#111111]">
-                  Knowledge Graph Entity Identifiers &amp; Canonical sameAs URLs
-                </h3>
-                <p className="text-xs text-[#5f6368] font-medium">
-                  Real verified Wikidata / Google Knowledge Graph IDs &amp; canonical business links served in /llms.txt and schema.org
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => void handleSaveKgEntity()}
-                disabled={isSavingKg}
-                className="h-8 px-4 rounded-[6px] bg-[#111111] hover:bg-[#222222] text-white text-xs font-semibold cursor-pointer  transition-all disabled:opacity-60 shrink-0 self-start sm:self-auto"
-              >
-                {isSavingKg ? "Saving…" : "Save Knowledge Graph"}
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Wikidata Entity ID (optional)
-                </label>
-                <input
-                  type="text"
-                  value={kgWikidata}
-                  onChange={(e) => setKgWikidata(e.target.value)}
-                  placeholder="Leave blank if no real Wikidata Q-ID exists yet"
-                  className="w-full h-9 px-3 rounded-[6px] border border-slate-200 text-xs text-slate-800 bg-white font-mono focus:outline-none focus:border-[#111111]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Google Knowledge Graph ID (optional)
-                </label>
-                <input
-                  type="text"
-                  value={kgGoogleId}
-                  onChange={(e) => setKgGoogleId(e.target.value)}
-                  placeholder="Leave blank unless verified in Knowledge Graph Search API"
-                  className="w-full h-9 px-3 rounded-[6px] border border-slate-200 text-xs text-slate-800 bg-white font-mono focus:outline-none focus:border-[#111111]"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Canonical SameAs URLs (One verified URL per line)
-              </label>
-              <textarea
-                rows={3}
-                value={kgSameAsText}
-                onChange={(e) => setKgSameAsText(e.target.value)}
-                placeholder="https://maps.google.com/?cid=...&#10;https://www.yelp.com/biz/..."
-                className="w-full p-3 rounded-[6px] border border-slate-200 text-xs text-slate-800 bg-white font-mono leading-relaxed focus:outline-none focus:border-[#111111]"
-              />
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* ===================================================================
-          TAB 4: BRAND TRUTH & ANTI-HALLUCINATION GUARDRAILS
+          TAB 3: BRAND TRUTH & ANTI-HALLUCINATION GUARDRAILS
       =================================================================== */}
       {activeTab === "guardrails" && (
         <section
